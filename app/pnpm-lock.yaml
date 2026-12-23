@@ -20,6 +20,9 @@ importers:
       framer-motion:
         specifier: ^15.0.3
         version: 15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      html-to-image:
+        specifier: ^2.3.2
+        version: 2.3.2
       lucide-react:
         specifier: ^1.95.0
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -1593,6 +1596,9 @@ packages:
 
   htm@3.1.1:
     resolution: {integrity: sha512-983Vyg8NwUE7JkZ6NmOqpCZ+sh1bKv2iYTlUkzlWmA5JD2acKoxd4KVxbMmxX/85mtfdnDmTFoNKcg5DGAvxNQ==}
+
+  html-to-image@2.3.2:
+    resolution: {integrity: sha512-Q1hwtdathFJx85RAgx8y4o8Hfp1jEJYJ3WGWLLos7lxTRbVDzji0yozN19Hk9sbfcdF/45CKCkPsVFs6NVRgog==}
 
   http-errors@1.7.2:
     resolution: {integrity: sha512-uUQBt3H/cSIVfch6i1EuPNy/YsRSOUBXTVfZ+yR7Zjez3qjBz6i9+i4zjNaoqcoFVI4lQJ5plg63TvGfRSDCRg==}
@@ -4815,6 +4821,8 @@ snapshots:
       minimalistic-crypto-utils: 1.0.1
 
   htm@3.1.1: {}
+
+  html-to-image@2.3.2: {}
 
   http-errors@1.7.2:
     dependencies:

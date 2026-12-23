@@ -7,7 +7,9 @@ import { createVoucher, redeemVoucher, refundVoucher, getBalance, fundWithFriend
 import { connectWallet, connectWith, disconnectWallet, detectInjected, bitgetDeepLink, WC_PROJECT_ID, type WalletId } from "@/lib/wallet";
 import { generateSecret, secretToCode, codeToSecret, sha256 } from "@/lib/voucher";
 import { EXPLORER_TX, VOUCHER_CONTRACT_ID } from "@/lib/config";
-import { Banknote, CheckCircle2, Clock, Copy, Droplets, ExternalLink, History, Hourglass, LoaderCircle, LogOut, MessageCircle, MessageSquare, Printer, RefreshCcw, ScanLine, Ticket, Undo2, Wallet, WalletCards, Smartphone, Link2, Info, ExternalLink as ExtIcon, type LucideIcon } from "lucide-react";
+import VoucherCard, { redeemUrl } from "@/components/VoucherCard";
+import { toPng } from "html-to-image";
+import { Banknote, CheckCircle2, Clock, Copy, Droplets, ExternalLink, History, Hourglass, LoaderCircle, LogOut, MessageCircle, MessageSquare, Printer, RefreshCcw, Share2, Download, ScanLine, Ticket, Undo2, Wallet, WalletCards, Smartphone, Link2, Info, ExternalLink as ExtIcon, type LucideIcon } from "lucide-react";
 
 const TABS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "create", label: "Create", icon: Ticket },
@@ -111,6 +113,40 @@ function AppInner() {
     log(`Refunded voucher #${v.id}`, tx); toast(`Voucher #${v.id} refunded to your wallet`);
   });
   const shareText = (v: Voucher) => encodeURIComponent(`KudiQR voucher: ${v.amount} XLM${v.note ? ` (${v.note})` : ""}\nCode: ${v.code}\nRedeem: https://usekudiqr.vercel.app/app?tab=redeem&code=${encodeURIComponent(v.code)}`);
+  const [printTarget, setPrintTarget] = useState<"created" | "mine">("created");
+  const printCards = (target: "created" | "mine") => {
+    setPrintTarget(target);
+    setTimeout(() => {
+      document.body.classList.add("print-cards");
+      const cleanup = () => { document.body.classList.remove("print-cards"); window.removeEventListener("afterprint", cleanup); };
+      window.addEventListener("afterprint", cleanup);
+      window.print();
+      setTimeout(cleanup, 120000);
+    }, 60);
+  };
+  const cardPng = async (v: Voucher): Promise<Blob> => {
+    const el = document.getElementById(`kcard-${v.tx}`);
+    if (!el) throw new Error("Card not ready yet");
+    const url = await toPng(el, { pixelRatio: 3, cacheBust: true });
+    return await (await fetch(url)).blob();
+  };
+  const shareCard = (v: Voucher) => run("share" + v.tx, async () => {
+    const blob = await cardPng(v);
+    const file = new File([blob], `kudiqr-voucher-${v.amount}xlm.png`, { type: "image/png" });
+    const text = `KudiQR voucher: ${v.amount} XLM${v.note ? ` (${v.note})` : ""}\nCode: ${v.code}\nRedeem: ${redeemUrl(v.code)}`;
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: "KudiQR voucher", text });
+    } else {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+      await navigator.clipboard.writeText(text).catch(() => {});
+      toast("Card image downloaded + redeem link copied — attach it in WhatsApp");
+    }
+  });
+  const downloadCard = (v: Voucher) => run("dl" + v.tx, async () => {
+    const blob = await cardPng(v);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `kudiqr-voucher-${v.amount}xlm.png`; a.click();
+    toast("Voucher card image saved");
+  });
   const daysLeft = (v: Voucher) => Math.max(0, Math.ceil(((v.expiry ?? 0) - Date.now()) / 86400000));
 
   return (
@@ -214,19 +250,23 @@ function AppInner() {
 
           {tab === "mine" && (
             <section className="card" style={{ padding: 28 }}>
-              <h2 style={{ marginTop: 0 }}>My vouchers (this device)</h2>
+              <div className="row no-print"><h2 style={{ margin: 0 }}>My vouchers (this device)</h2>
+                {mine.length > 0 && <button className="btn ghost small" onClick={() => printCards("mine")}><Printer size={15} strokeWidth={2} aria-hidden /> Print cards</button>}</div>
               {mine.length === 0 && <p className="muted">None yet — create your first voucher.</p>}
+              <div className={printTarget === "mine" ? "mine-grid print-area" : "mine-grid"}>
               {mine.map((v) => (
-                <div key={v.tx} className="row" style={{ borderBottom: "1px solid var(--line)", padding: "14px 0" }}>
-                  <span><b>#{v.id}</b> · {v.amount} XLM{v.note ? ` · ${v.note}` : ""}<br />
-                    <span className="muted" style={{ fontSize: ".85rem" }}>{v.status === "refunded" ? <span className="status-inline"><Undo2 size={14} strokeWidth={2} aria-hidden /> refunded</span> : v.expiry && v.expiry < Date.now() ? <span className="status-inline"><Hourglass size={14} strokeWidth={2} aria-hidden /> expired — refund available</span> : <span className="status-inline"><Clock size={14} strokeWidth={2} aria-hidden /> {daysLeft(v)} day(s) left</span>} · {new Date(v.created).toLocaleDateString()}</span></span>
-                  <span style={{ display: "flex", gap: 8 }}>
+                <div key={v.tx} className="voucher-wrap">
+                  <VoucherCard id={`kcard-${v.tx}`} amount={v.amount} code={v.code} note={v.note} expiry={v.expiry} ngnRate={ngnRate} status={v.status === "refunded" ? "refunded" : v.expiry && v.expiry < Date.now() ? "expired" : "active"} />
+                  <div className="mine-actions no-print">
+                    <span className="muted" style={{ fontSize: ".85rem" }}>#{v.id} · {v.status === "refunded" ? <span className="status-inline"><Undo2 size={14} strokeWidth={2} aria-hidden /> refunded</span> : v.expiry && v.expiry < Date.now() ? <span className="status-inline"><Hourglass size={14} strokeWidth={2} aria-hidden /> expired — refund available</span> : <span className="status-inline"><Clock size={14} strokeWidth={2} aria-hidden /> {daysLeft(v)} day(s) left</span>}</span>
+                    <button className="btn small" disabled={!!busy} onClick={() => shareCard(v)}><Share2 size={15} strokeWidth={2} aria-hidden /> Share card</button>
                     <a className="btn ghost small" href={EXPLORER_TX(v.tx)} target="_blank" rel="noreferrer">tx <ExternalLink size={13} strokeWidth={2} aria-hidden /></a>
                     <button className="btn ghost small" disabled={!address || !!busy || v.status === "refunded"} onClick={() => refund(v)}>{busy === "refund" + v.id ? <LoaderCircle className="spin" size={15} strokeWidth={2} aria-hidden /> : <RefreshCcw size={15} strokeWidth={2} aria-hidden />} Refund</button>
-                  </span>
+                  </div>
                 </div>
               ))}
-              <p className="muted" style={{ fontSize: ".85rem" }}>Refund works after expiry; before that the contract rejects it (funds stay reserved for the holder).</p>
+              </div>
+              <p className="muted no-print" style={{ fontSize: ".85rem" }}>Refund works after expiry; before that the contract rejects it (funds stay reserved for the holder).</p>
             </section>
           )}
 
@@ -247,19 +287,17 @@ function AppInner() {
       </AnimatePresence>
 
       {created.length > 0 && (
-        <div style={{ marginTop: 28 }}>
-          <div className="row no-print"><h2 className="display icon-heading"><Ticket size={24} strokeWidth={2} aria-hidden /> Your voucher{created.length > 1 ? "s" : ""}</h2>
-            <button className="btn ghost small" onClick={() => window.print()}><Printer size={16} strokeWidth={2} aria-hidden /> Print {created.length > 1 ? "sheet" : "voucher"}</button></div>
+        <div className={printTarget === "created" ? "print-area" : ""} style={{ marginTop: 28 }}>
+          <div className="row no-print"><h2 className="display icon-heading"><Ticket size={24} strokeWidth={2} aria-hidden /> Your voucher{created.length > 1 ? "s" : ""} — hand over like cash</h2>
+            <button className="btn ghost small" onClick={() => printCards("created")}><Printer size={16} strokeWidth={2} aria-hidden /> Print {created.length > 1 ? "sheet of cards" : "card"}</button></div>
           <div className={created.length > 1 ? "sheet" : ""}>
             {created.map((v) => (
-              <motion.div key={v.tx} className="voucher-print" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }}>
-                <h3 style={{ margin: "0 0 4px" }}>Kudi<span style={{ color: "var(--lime)" }}>QR</span> — {v.amount} XLM</h3>
-                {v.note && <p className="muted" style={{ margin: 0 }}>{v.note}</p>}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {v.qr && <img src={v.qr} alt="Voucher QR" width={220} height={220} style={{ background: "#fff", borderRadius: 16, padding: 8, marginTop: 14 }} />}
-                <p className="code-big">{v.code}</p>
-                <p className="muted">Anyone with this code can redeem it once, within {days} day(s). Treat it like cash.</p>
+              <motion.div key={v.tx} className="voucher-wrap" initial={{ opacity: 0, scale: 0.94, y: 18 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 160, damping: 18 }}>
+                <VoucherCard id={`kcard-${v.tx}`} amount={v.amount} code={v.code} note={v.note} expiry={v.expiry} qr={v.qr} ngnRate={ngnRate} status="active" />
+                <p className="muted no-print" style={{ margin: 0, textAlign: "center" }}>Anyone with this card/code can redeem it once. Treat it like cash — share the card image or print it.</p>
                 <div className="share-row no-print">
+                  <button className="btn small" disabled={!!busy} onClick={() => shareCard(v)}><Share2 size={15} strokeWidth={2} aria-hidden /> Share card</button>
+                  <button className="btn ghost small" disabled={!!busy} onClick={() => downloadCard(v)}><Download size={15} strokeWidth={2} aria-hidden /> Save image</button>
                   <button className="btn ghost small" onClick={() => { navigator.clipboard.writeText(v.code); toast("Code copied"); }}><Copy size={15} strokeWidth={2} aria-hidden /> Copy code</button>
                   <a className="btn ghost small" href={`https://wa.me/?text=${shareText(v)}`} target="_blank" rel="noreferrer"><MessageCircle size={15} strokeWidth={2} aria-hidden /> WhatsApp</a>
                   <a className="btn ghost small" href={`sms:?&body=${shareText(v)}`}><MessageSquare size={15} strokeWidth={2} aria-hidden /> SMS</a>

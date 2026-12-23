@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } from "framer-motion";
+import { useRef } from "react";
+import VoucherCard from "@/components/VoucherCard";
 import { VOUCHER_CONTRACT_ID, EXPLORER_TX } from "@/lib/config";
-import { Ambulance, ArrowRight, ArrowUpRight, BriefcaseBusiness, Bus, CheckCircle2, Gift, GraduationCap, Plus, QrCode, ShieldCheck, ShoppingCart, Store, Ticket, Users, WifiOff, type LucideIcon } from "lucide-react";
+import { Ambulance, ArrowRight, ArrowUpRight, BriefcaseBusiness, Bus, CheckCircle2, Gift, GraduationCap, Plus, ShieldCheck, ShoppingCart, Store, Ticket, Users, WifiOff, type LucideIcon } from "lucide-react";
 
 const I = ({ icon: Icon, size = 20 }: { icon: LucideIcon; size?: number }) => (
   <Icon size={size} strokeWidth={2} aria-hidden />
@@ -41,6 +43,30 @@ const faqs = [
   ["How is this different from a bank transfer?", "A transfer needs both sides and the network alive at the same moment. KudiQR separates the handover from settlement: value changes hands offline, Stellar settles it later."],
 ];
 
+function HeroCard() {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  const mx = useMotionValue(0.5), my = useMotionValue(0.5);
+  const rotateY = useSpring(useTransform(mx, [0, 1], [-16, 16]), { stiffness: 140, damping: 16 });
+  const rotateX = useSpring(useTransform(my, [0, 1], [12, -12]), { stiffness: 140, damping: 16 });
+  const glareX = useTransform(mx, [0, 1], ["8%", "92%"]);
+  const glareY = useTransform(my, [0, 1], ["-6%", "70%"]);
+  const onMove = (e: React.PointerEvent) => {
+    if (reduce || e.pointerType !== "mouse" || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    mx.set((e.clientX - r.left) / r.width);
+    my.set((e.clientY - r.top) / r.height);
+  };
+  const onLeave = () => { mx.set(0.5); my.set(0.5); };
+  return (
+    <div className="hero-card-wrap" ref={ref} onPointerMove={onMove} onPointerLeave={onLeave}>
+      <motion.div className="hero-tilt" style={reduce ? undefined : { rotateX, rotateY, ["--gx" as string]: glareX, ["--gy" as string]: glareY }}>
+        <VoucherCard amount="25" code="KUDI-7F3K-9QX2-…" qrCode="KUDI-7F3K-9QX2-M4HT-8KDP-2W6N-7QRS-TU" note="For generator fuel — Room 12" daysLeft={7} ngnRate={520} status="active" demo />
+      </motion.div>
+    </div>
+  );
+}
+
 export default function Landing() {
   return (
     <main>
@@ -59,15 +85,7 @@ export default function Landing() {
           <motion.div className="vcard-scene" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, delay: 0.15 }}>
             <div className="chip-float" style={{ top: 0, left: 0 }}><WifiOff size={16} strokeWidth={2} aria-hidden /> No network? No problem.</div>
             <div className="chip-float" style={{ bottom: 6, right: 0, animationDelay: "1.2s" }}><CheckCircle2 size={16} strokeWidth={2} aria-hidden /> Redeemed on Stellar</div>
-            <div className="vcard">
-              <div className="row"><span className="brand">KudiQR</span><span style={{ fontWeight: 700 }}>VOUCHER</span></div>
-              <div className="amt">25 XLM</div>
-              <div className="code">KUDI-7F3K-9QX2-…</div>
-              <div style={{ fontSize: ".85rem", fontWeight: 600 }}>Bearer value · expires in 7 days</div>
-              <div className="qrbox" aria-hidden>
-                <QrCode size={64} strokeWidth={1.75} color="#07110c" aria-hidden />
-              </div>
-            </div>
+            <HeroCard />
           </motion.div>
         </div>
       </div>

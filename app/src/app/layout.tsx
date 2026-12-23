@@ -7,8 +7,11 @@ const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-grotesk" }
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata = {
+  metadataBase: new URL("https://usekudiqr.vercel.app"),
   title: "KudiQR — Offline money, handed over like cash, settled on Stellar",
   description: "Hand over value with no internet — paper, SMS, QR. Redeem later on Stellar.",
+  openGraph: { title: "KudiQR voucher", description: "Offline money, handed over like cash, settled on Stellar. Scan or tap to redeem.", type: "website" },
+  twitter: { card: "summary_large_image", title: "KudiQR voucher", description: "Offline money, handed over like cash, settled on Stellar." },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
