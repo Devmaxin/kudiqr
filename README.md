@@ -32,9 +32,15 @@ It behaves like cash (bearer instrument) with bank-grade settlement.
   `create_voucher(sender, hash, amount, expiry)`, `redeem(secret, recipient)`,
   `refund(id)`, `get_voucher(id)`, `get_by_hash(hash)`, events on every
   transition, duplicate-hash and double-spend protection, expiry enforcement.
-- `app/` — Next.js + TypeScript, Freighter wallet, QR generation, printable
-  voucher, redeem flow, local voucher list. Secret never leaves the device
-  until redemption.
+- `app/` — Next.js + TypeScript. Landing page (`/`) + app (`/app`):
+  multi-wallet via Stellar Wallets Kit v2 (Freighter/Varial, Albedo — works in
+  mobile browsers with no extension — xBull, Hana, Lobstr, HOT; WalletConnect
+  mobile QR activates when `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is set),
+  batch voucher creation, denominations + NGN estimate, recipient notes,
+  WhatsApp/SMS share, printable voucher sheet, redeem to any address,
+  expiry countdown + refunds, activity history, friendbot helper.
+  Secret never leaves the device until redemption.
+
 - `app/deploy.mjs`, `app/e2e.mjs` — testnet deployment + end-to-end proof scripts.
 
 ## Live on Stellar testnet
@@ -57,9 +63,9 @@ cd contracts/voucher && cargo test
 cd app && pnpm install && pnpm dev   # http://localhost:3000
 ```
 
-Optional env: `NEXT_PUBLIC_VOUCHER_CONTRACT_ID` overrides the deployed contract.
+Optional env: `NEXT_PUBLIC_VOUCHER_CONTRACT_ID` overrides the deployed contract; `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` (Reown) enables WalletConnect mobile wallets.
 
-## Honest limitations (phase 1)
+## Honest limitations
 
 - Bearer risk: anyone who sees the code can redeem first — treat like cash.
   (Roadmap: optional recipient-locked vouchers, PIN second factor.)

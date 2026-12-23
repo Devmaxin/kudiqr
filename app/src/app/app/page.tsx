@@ -1,0 +1,248 @@
+"use client";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
+import QRCode from "qrcode";
+import { createVoucher, redeemVoucher, refundVoucher, getBalance, fundWithFriendbot } from "@/lib/stellar";
+import { connectWallet, disconnectWallet, WC_PROJECT_ID } from "@/lib/wallet";
+import { generateSecret, secretToCode, codeToSecret, sha256 } from "@/lib/voucher";
+import { EXPLORER_TX, VOUCHER_CONTRACT_ID } from "@/lib/config";
+
+type Voucher = { id: string; code: string; amount: string; note: string; created: string; expiry: number; tx: string; qr?: string; status: string };
+type Toast = { id: number; msg: string; err?: boolean };
+const PRESETS = ["5", "10", "25", "50", "100"];
+const FALLBACK_NGN = 520; // labelled estimate if price fetch fails
+
+function AppInner() {
+  const params = useSearchParams();
+  const [tab, setTab] = useState(params.get("tab") === "redeem" ? "redeem" : "create");
+  const [address, setAddress] = useState("");
+  const [balance, setBalance] = useState<string | null>(null);
+  const [amount, setAmount] = useState("10");
+  const [days, setDays] = useState(7);
+  const [note, setNote] = useState("");
+  const [batch, setBatch] = useState(1);
+  const [busy, setBusy] = useState("");
+  const [created, setCreated] = useState<Voucher[]>([]);
+  const [redeemCode, setRedeemCode] = useState(params.get("code") ?? "");
+  const [recipient, setRecipient] = useState("");
+  const [redeemTx, setRedeemTx] = useState("");
+  const [mine, setMine] = useState<Voucher[]>([]);
+  const [activity, setActivity] = useState<{ msg: string; tx?: string; at: string }[]>([]);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [confetti, setConfetti] = useState(false);
+  const [ngnRate, setNgnRate] = useState<number | null>(null);
+
+  useEffect(() => {
+    setMine(JSON.parse(localStorage.getItem("kudiqr-mine") ?? "[]"));
+    setActivity(JSON.parse(localStorage.getItem("kudiqr-activity") ?? "[]"));
+    fetch("https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=ngn")
+      .then((r) => r.json()).then((j) => setNgnRate(j?.stellar?.ngn ?? null)).catch(() => {});
+  }, []);
+  useEffect(() => { if (address) getBalance(address).then(setBalance); }, [address, busy]);
+
+  const toast = (msg: string, err = false) => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, msg, err }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5200);
+  };
+  const log = (msg: string, tx?: string) => {
+    const next = [{ msg, tx, at: new Date().toISOString() }, ...activity].slice(0, 50);
+    setActivity(next); localStorage.setItem("kudiqr-activity", JSON.stringify(next));
+  };
+  async function run(label: string, fn: () => Promise<void>) {
+    setBusy(label);
+    try { await fn(); } catch (e) { toast(e instanceof Error ? e.message : String(e), true); }
+    finally { setBusy(""); }
+  }
+  const ngn = useMemo(() => {
+    const v = parseFloat(amount || "0") * (ngnRate ?? FALLBACK_NGN);
+    return isFinite(v) ? `≈ ₦${Math.round(v).toLocaleString()}${ngnRate ? "" : " (estimate)"}` : "";
+  }, [amount, ngnRate]);
+
+  const connect = () => run("connect", async () => {
+    const a = await connectWallet(); setAddress(a); toast("Wallet connected (testnet)");
+  });
+  const create = () => run("create", async () => {
+    const out: Voucher[] = [];
+    for (let i = 0; i < batch; i++) {
+      toast(batch > 1 ? `Creating voucher ${i + 1} of ${batch} — approve in wallet…` : "Approve in your wallet…");
+      const secret = generateSecret(); const code = secretToCode(secret);
+      const hash = await sha256(secret);
+      const { hash: tx, result } = await createVoucher(address, hash, amount, days);
+      const qr = await QRCode.toDataURL(`https://usekudiqr.vercel.app/app?tab=redeem&code=${encodeURIComponent(code)}`, { width: 260, margin: 2 });
+      out.push({ id: String(result), code, amount, note, created: new Date().toISOString(), expiry: Date.now() + days * 86400000, tx, qr, status: "active" });
+    }
+    setCreated(out);
+    const next = [...out.map(({ qr, ...v }) => v), ...mine];
+    setMine(next); localStorage.setItem("kudiqr-mine", JSON.stringify(next));
+    log(`Created ${out.length} voucher(s) of ${amount} XLM`, out[0]?.tx);
+    toast(`🎟️ ${out.length} voucher(s) ready — hand over the code offline!`);
+  });
+  const redeem = () => run("redeem", async () => {
+    const secret = codeToSecret(redeemCode);
+    const dest = recipient.trim() || address;
+    const { hash: tx } = await redeemVoucher(address, secret, dest);
+    setRedeemTx(tx); setConfetti(true); setTimeout(() => setConfetti(false), 3000);
+    log(`Redeemed voucher to ${dest.slice(0, 6)}…`, tx);
+    toast("🎉 Redeemed! Funds are in the wallet.");
+  });
+  const refund = (v: Voucher) => run("refund" + v.id, async () => {
+    const { hash: tx } = await refundVoucher(address, Number(v.id));
+    const next = mine.map((m) => (m.id === v.id && m.tx === v.tx ? { ...m, status: "refunded" } : m));
+    setMine(next); localStorage.setItem("kudiqr-mine", JSON.stringify(next));
+    log(`Refunded voucher #${v.id}`, tx); toast(`Voucher #${v.id} refunded to your wallet`);
+  });
+  const shareText = (v: Voucher) => encodeURIComponent(`🎟️ KudiQR voucher: ${v.amount} XLM${v.note ? ` (${v.note})` : ""}\nCode: ${v.code}\nRedeem: https://usekudiqr.vercel.app/app?tab=redeem&code=${encodeURIComponent(v.code)}`);
+  const daysLeft = (v: Voucher) => Math.max(0, Math.ceil(((v.expiry ?? 0) - Date.now()) / 86400000));
+
+  return (
+    <main className="wrap" style={{ padding: "36px 20px 72px", maxWidth: 920 }}>
+      <p className="eyebrow">KudiQR app · Stellar testnet</p>
+      <h1 className="display" style={{ fontSize: "clamp(2rem,5vw,3rem)", margin: "10px 0" }}>Create. Hand over. <span style={{ color: "var(--lime)" }}>Redeem.</span></h1>
+
+      <div className="card no-print" style={{ marginTop: 18 }}>
+        <div className="row">
+          <div>
+            <b>{address ? "🟢 Wallet connected" : "Connect a wallet"}</b>
+            <p className="muted" style={{ margin: "6px 0 0" }}>
+              {address ? `${address.slice(0, 8)}…${address.slice(-6)}${balance ? ` · ${balance} XLM` : ""}`
+                : "Freighter, Albedo (works on mobile browsers — no extension), xBull, Hana, Lobstr, HOT…"}
+            </p>
+            {!WC_PROJECT_ID && !address && <p className="muted" style={{ fontSize: ".82rem" }}>📱 On mobile? Pick <b>Albedo</b> or <b>xBull</b> in the wallet list — they open in your browser. WalletConnect QR activates when a project ID is configured.</p>}
+          </div>
+          {address ? (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button className="btn ghost small" disabled={!!busy} onClick={() => run("fund", async () => { await fundWithFriendbot(address); toast("Friendbot sent test XLM 💧"); })}>💧 Get test XLM</button>
+              <button className="btn ghost small" onClick={async () => { await disconnectWallet().catch(() => {}); setAddress(""); }}>Disconnect</button>
+            </div>
+          ) : <button className="btn" disabled={!!busy} onClick={connect}>{busy === "connect" ? "Opening wallets…" : "Connect wallet"}</button>}
+        </div>
+      </div>
+
+      <div className="tabs no-print">
+        {[["create", "🎟️ Create"], ["redeem", "💸 Redeem"], ["mine", "🗂️ My vouchers"], ["activity", "🧾 Activity"]].map(([id, label]) => (
+          <button key={id} className={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>{label}</button>
+        ))}
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div key={tab} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.3 }}>
+          {tab === "create" && (
+            <section className="card" style={{ padding: 28 }}>
+              <h2 style={{ marginTop: 0 }}>Create voucher{batch > 1 ? "s" : ""}</h2>
+              <p className="muted">Funds lock in Soroban escrow against a secret code only you see. Give the code/QR to anyone, offline.</p>
+              <label>Amount each (XLM, testnet) · <span className="ok">{ngn}</span></label>
+              <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
+              <div className="presets">{PRESETS.map((p) => <button key={p} className={`preset ${amount === p ? "on" : ""}`} onClick={() => setAmount(p)}>{p} XLM</button>)}</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div><label>Expires in</label>
+                  <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                    <option value={1}>1 day</option><option value={3}>3 days</option><option value={7}>7 days</option><option value={14}>14 days</option><option value={30}>30 days</option>
+                  </select></div>
+                <div><label>How many? (batch)</label>
+                  <select value={batch} onChange={(e) => setBatch(Number(e.target.value))}>
+                    {[1, 2, 5, 10].map((n) => <option key={n} value={n}>{n} voucher{n > 1 ? "s" : ""}</option>)}
+                  </select></div>
+              </div>
+              <label>Note on voucher (optional, shown to recipient)</label>
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. For generator fuel — Room 12" maxLength={60} />
+              <button className="btn" style={{ marginTop: 22 }} disabled={!address || !!busy} onClick={create}>
+                {busy === "create" ? "Locking funds…" : address ? `Lock ${amount} XLM × ${batch} & create` : "Connect wallet first"}
+              </button>
+              {batch > 1 && <p className="muted" style={{ fontSize: ".85rem" }}>Batch = {batch} separate escrow transactions; approve each in your wallet. Perfect for events — print the sheet below.</p>}
+            </section>
+          )}
+
+          {tab === "redeem" && (
+            <section className="card" style={{ padding: 28 }}>
+              <h2 style={{ marginTop: 0 }}>Redeem a voucher</h2>
+              <p className="muted">Got a code offline? Enter it now that you have network. Funds go to your wallet — or paste someone else's address.</p>
+              <div className="timeline">
+                <div className="tl-step done"><div className="ball">🎟️</div>Code received</div><div className="tl-line" />
+                <div className={`tl-step ${redeemCode ? "done" : ""}`}><div className="ball">🔎</div>Verify</div><div className="tl-line" />
+                <div className={`tl-step ${redeemTx ? "done" : ""}`}><div className="ball">💸</div>Paid</div>
+              </div>
+              <label>Voucher code</label>
+              <input value={redeemCode} onChange={(e) => setRedeemCode(e.target.value)} placeholder="KUDI-XXXX-XXXX-…" style={{ fontFamily: "ui-monospace,monospace" }} />
+              <label>Recipient address (optional — defaults to your wallet)</label>
+              <input value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="G… (leave empty for yourself)" />
+              <button className="btn" style={{ marginTop: 22 }} disabled={!address || !redeemCode || !!busy} onClick={redeem}>
+                {busy === "redeem" ? "Redeeming…" : address ? "Redeem now" : "Connect wallet first"}
+              </button>
+              {redeemTx && <p className="ok">🎉 Redeemed! <a href={EXPLORER_TX(redeemTx)} target="_blank" rel="noreferrer">View transaction ↗</a></p>}
+            </section>
+          )}
+
+          {tab === "mine" && (
+            <section className="card" style={{ padding: 28 }}>
+              <h2 style={{ marginTop: 0 }}>My vouchers (this device)</h2>
+              {mine.length === 0 && <p className="muted">None yet — create your first voucher.</p>}
+              {mine.map((v) => (
+                <div key={v.tx} className="row" style={{ borderBottom: "1px solid var(--line)", padding: "14px 0" }}>
+                  <span><b>#{v.id}</b> · {v.amount} XLM{v.note ? ` · ${v.note}` : ""}<br />
+                    <span className="muted" style={{ fontSize: ".85rem" }}>{v.status === "refunded" ? "↩️ refunded" : v.expiry && v.expiry < Date.now() ? "⌛ expired — refund available" : `⏳ ${daysLeft(v)} day(s) left`} · {new Date(v.created).toLocaleDateString()}</span></span>
+                  <span style={{ display: "flex", gap: 8 }}>
+                    <a className="btn ghost small" href={EXPLORER_TX(v.tx)} target="_blank" rel="noreferrer">tx ↗</a>
+                    <button className="btn ghost small" disabled={!address || !!busy || v.status === "refunded"} onClick={() => refund(v)}>{busy === "refund" + v.id ? "…" : "Refund"}</button>
+                  </span>
+                </div>
+              ))}
+              <p className="muted" style={{ fontSize: ".85rem" }}>Refund works after expiry; before that the contract rejects it (funds stay reserved for the holder).</p>
+            </section>
+          )}
+
+          {tab === "activity" && (
+            <section className="card" style={{ padding: 28 }}>
+              <h2 style={{ marginTop: 0 }}>Activity (this device)</h2>
+              {activity.length === 0 && <p className="muted">No activity yet.</p>}
+              {activity.map((a, i) => (
+                <div key={i} className="row" style={{ borderBottom: "1px solid var(--line)", padding: "12px 0" }}>
+                  <span>{a.msg}<br /><span className="muted" style={{ fontSize: ".82rem" }}>{new Date(a.at).toLocaleString()}</span></span>
+                  {a.tx && <a href={EXPLORER_TX(a.tx)} target="_blank" rel="noreferrer">tx ↗</a>}
+                </div>
+              ))}
+              <p className="muted" style={{ fontSize: ".85rem" }}>Contract: <a href={`https://stellar.expert/explorer/testnet/contract/${VOUCHER_CONTRACT_ID}`} target="_blank" rel="noreferrer">{VOUCHER_CONTRACT_ID.slice(0, 10)}…↗</a></p>
+            </section>
+          )}
+        </motion.div>
+      </AnimatePresence>
+
+      {created.length > 0 && (
+        <div style={{ marginTop: 28 }}>
+          <div className="row no-print"><h2 className="display">Your voucher{created.length > 1 ? "s" : ""} 🎟️</h2>
+            <button className="btn ghost small" onClick={() => window.print()}>🖨️ Print {created.length > 1 ? "sheet" : "voucher"}</button></div>
+          <div className={created.length > 1 ? "sheet" : ""}>
+            {created.map((v) => (
+              <motion.div key={v.tx} className="voucher-print" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }}>
+                <h3 style={{ margin: "0 0 4px" }}>Kudi<span style={{ color: "var(--lime)" }}>QR</span> — {v.amount} XLM</h3>
+                {v.note && <p className="muted" style={{ margin: 0 }}>{v.note}</p>}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {v.qr && <img src={v.qr} alt="Voucher QR" width={220} height={220} style={{ background: "#fff", borderRadius: 16, padding: 8, marginTop: 14 }} />}
+                <p className="code-big">{v.code}</p>
+                <p className="muted">Anyone with this code can redeem it once, within {days} day(s). Treat it like cash.</p>
+                <div className="share-row no-print">
+                  <button className="btn ghost small" onClick={() => { navigator.clipboard.writeText(v.code); toast("Code copied 📋"); }}>Copy code</button>
+                  <a className="btn ghost small" href={`https://wa.me/?text=${shareText(v)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+                  <a className="btn ghost small" href={`sms:?&body=${shareText(v)}`}>SMS</a>
+                  <a className="btn ghost small" href={EXPLORER_TX(v.tx)} target="_blank" rel="noreferrer">tx ↗</a>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <p className="muted no-print" style={{ marginTop: 28, fontSize: ".88rem" }}>Testnet only — no real funds. Bearer instrument: whoever holds the code can redeem, like cash. NGN values are estimates.</p>
+
+      {confetti && <div className="confetti">{Array.from({ length: 60 }).map((_, i) => (
+        <i key={i} style={{ left: `${(i * 37) % 100}%`, background: ["#b6f34c", "#ffb020", "#f4f1e4"][i % 3], animationDelay: `${(i % 12) * 0.12}s` }} />
+      ))}</div>}
+      <div className="toast-wrap">{toasts.map((t) => <div key={t.id} className={`toast ${t.err ? "err" : ""}`}>{t.msg}</div>)}</div>
+    </main>
+  );
+}
+
+export default function AppPage() {
+  return <Suspense fallback={<main className="wrap" style={{ padding: 40 }}>Loading KudiQR…</main>}><AppInner /></Suspense>;
+}

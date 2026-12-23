@@ -1,114 +1,151 @@
 "use client";
-import { useEffect, useState } from "react";
-import QRCode from "qrcode";
-import { connectWallet, createVoucher, redeemVoucher, refundVoucher } from "@/lib/stellar";
-import { generateSecret, secretToCode, codeToSecret, sha256 } from "@/lib/voucher";
+import Link from "next/link";
+import { motion } from "framer-motion";
 import { VOUCHER_CONTRACT_ID, EXPLORER_TX } from "@/lib/config";
 
-type Mine = { id: string; code: string; amount: string; created: string; hash: string };
+const fade = {
+  initial: { opacity: 0, y: 28 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: "-60px" },
+  transition: { duration: 0.6, ease: [0.2, 0.8, 0.3, 1] as const },
+};
 
-export default function Home() {
-  const [address, setAddress] = useState("");
-  const [amount, setAmount] = useState("10");
-  const [days, setDays] = useState(7);
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
-  const [created, setCreated] = useState<{ code: string; qr: string; tx: string } | null>(null);
-  const [redeemCode, setRedeemCode] = useState("");
-  const [redeemTx, setRedeemTx] = useState("");
-  const [mine, setMine] = useState<Mine[]>([]);
+const problems = [
+  { icon: "🛒", title: "The market stall", text: "Transfer hangs, POS says “network error”, queue grows. The seller can't wait for your bank app to wake up." },
+  { icon: "🚌", title: "The motor park", text: "Conductors and drivers move fast and signal drops between towns. Cash is king — and a robbery risk." },
+  { icon: "🎓", title: "The hostel corridor", text: "Splitting generator fuel, food runs and printing money among roommates shouldn't need everybody online at once." },
+];
+const steps = [
+  { n: "01", title: "Lock it online", text: "Sender locks XLM in a Soroban escrow contract against a secret code generated on their device. Only the hash of the secret goes on-chain." },
+  { n: "02", title: "Hand it over offline", text: "Print it, read the code aloud, send it by SMS, show the QR. No internet, no wallet, no account needed at the moment of handover." },
+  { n: "03", title: "Redeem when back online", text: "Recipient enters the code in any Stellar wallet. The contract verifies it, pays out, and marks the voucher spent — double-spending is impossible." },
+];
+const uses = [
+  { icon: "🎟️", title: "Event & campus bounties", text: "Batch-create 10 vouchers, print the sheet, hand them out at the door. Unclaimed ones refund automatically after expiry." },
+  { icon: "👨‍👩‍👧", title: "Family support, sent ahead", text: "Create vouchers before you travel. Your people redeem when they reach network — no “send account number” dance." },
+  { icon: "🧑🏾‍💼", title: "Pay helpers & riders", text: "A code by SMS is payment they can collect later, even if their phone is dead right now." },
+  { icon: "🏪", title: "Market-day float", text: "Traders accept voucher codes all day offline and redeem the stack in the evening in one session." },
+  { icon: "🎁", title: "Gifts that feel like cash", text: "A printed KudiQR card in an envelope — bearer value with bank-grade settlement behind it." },
+  { icon: "🚑", title: "Emergency value", text: "Pre-made vouchers in a drawer. Whoever holds one can redeem it when it matters, no PINs to remember." },
+];
+const faqs = [
+  ["Is this real money?", "This demo runs on Stellar testnet with free test XLM — no real funds. The same contract is token-agnostic, so on mainnet it can escrow USDC or any Stellar asset."],
+  ["What if someone copies my code?", "A voucher is a bearer instrument, like cash: whoever redeems first gets paid, and the contract then marks it spent. Treat the code like banknotes. Recipient-locked vouchers are on the roadmap."],
+  ["Do I need a wallet to receive?", "Not at handover — you just hold the paper/SMS code. To redeem you need any Stellar wallet (Freighter, Lobstr, Albedo on mobile…) or you can paste an address."],
+  ["What if nobody redeems it?", "After the expiry you choose (1–30 days), the sender reclaims the full amount from the escrow with one click."],
+  ["How is this different from a bank transfer?", "A transfer needs both sides and the network alive at the same moment. KudiQR separates the handover from settlement: value changes hands offline, Stellar settles it later."],
+];
 
-  useEffect(() => { setMine(JSON.parse(localStorage.getItem("kudiqr-mine") ?? "[]")); }, []);
-
-  async function run(label: string, fn: () => Promise<void>) {
-    setBusy(label); setError("");
-    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(""); }
-  }
-
-  const connect = () => run("connect", async () => setAddress(await connectWallet()));
-
-  const create = () => run("create", async () => {
-    const secret = generateSecret();
-    const code = secretToCode(secret);
-    const hash = await sha256(secret);
-    const { hash: tx, result } = await createVoucher(address, hash, amount, days);
-    const qr = await QRCode.toDataURL(code, { width: 280, margin: 2 });
-    setCreated({ code, qr, tx });
-    const entry: Mine = { id: String(result), code, amount, created: new Date().toISOString(), hash: tx };
-    const next = [entry, ...mine]; setMine(next);
-    localStorage.setItem("kudiqr-mine", JSON.stringify(next));
-  });
-
-  const redeem = () => run("redeem", async () => {
-    const secret = codeToSecret(redeemCode);
-    const { hash: tx } = await redeemVoucher(address, secret, address);
-    setRedeemTx(tx);
-  });
-
-  const refund = (id: string) => run("refund" + id, async () => {
-    await refundVoucher(address, Number(id));
-    alert("Refund submitted. Voucher #" + id + " returned to your wallet.");
-  });
-
+export default function Landing() {
   return (
     <main>
-      <p className="muted">STELLAR HACKS: FULL ORBIT · TESTNET</p>
-      <h1>KudiQR</h1>
-      <p>Hand over value with <strong>no internet</strong> — paper, SMS, Bluetooth. The recipient redeems later on Stellar. Built for markets, transport and bad-network areas.</p>
-      {!VOUCHER_CONTRACT_ID && <p className="err">Contract ID not configured yet (NEXT_PUBLIC_VOUCHER_CONTRACT_ID). See README deployment step.</p>}
-      <div className="row no-print">
-        {address ? <p className="ok">Connected: {address.slice(0, 6)}…{address.slice(-6)}</p>
-          : <button onClick={connect} disabled={!!busy}>Connect Freighter (Testnet)</button>}
-      </div>
-      {error && <p className="err">{error}</p>}
-
-      <section className="card no-print">
-        <h2>Create a voucher</h2>
-        <p className="muted">Funds lock in a Soroban escrow against a secret code only you see. Give the code/QR to anyone, offline.</p>
-        <label>Amount (XLM, testnet)</label>
-        <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
-        <label>Expires in</label>
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-          <option value={1}>1 day</option><option value={7}>7 days</option><option value={30}>30 days</option>
-        </select>
-        <button onClick={create} disabled={!address || !!busy}>{busy === "create" ? "Locking funds…" : "Create voucher"}</button>
-      </section>
-
-      {created && (
-        <section className="voucher">
-          <h2>🎟️ KudiQR — {amount} XLM</h2>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={created.qr} alt="Voucher QR code" width={280} height={280} />
-          <p className="code">{created.code}</p>
-          <p>Anyone with this code can redeem it once, before expiry. Treat it like cash.</p>
-          <p className="no-print"><a href={EXPLORER_TX(created.tx)} target="_blank" rel="noreferrer">View creation transaction</a>{" "}
-          <button className="secondary" onClick={() => window.print()}>Print voucher</button></p>
-        </section>
-      )}
-
-      <section className="card no-print">
-        <h2>Redeem a voucher</h2>
-        <p className="muted">Got a code offline? Enter it here when you have network. Funds go to your connected wallet.</p>
-        <label>Voucher code</label>
-        <input value={redeemCode} onChange={(e) => setRedeemCode(e.target.value)} placeholder="KUDI-XXXX-XXXX-…" />
-        <button onClick={redeem} disabled={!address || !!busy}>{busy === "redeem" ? "Redeeming…" : "Redeem to my wallet"}</button>
-        {redeemTx && <p className="ok">Redeemed! <a href={EXPLORER_TX(redeemTx)} target="_blank" rel="noreferrer">View transaction</a></p>}
-      </section>
-
-      {mine.length > 0 && (
-        <section className="card no-print">
-          <h2>My vouchers (this device)</h2>
-          {mine.map((v) => (
-            <div key={v.hash} className="row">
-              <span>#{v.id} · {v.amount} XLM · {new Date(v.created).toLocaleDateString()}</span>
-              <span><a href={EXPLORER_TX(v.hash)} target="_blank" rel="noreferrer">tx</a>{" "}
-              <button className="secondary" onClick={() => refund(v.id)} disabled={!address || !!busy}>Refund (after expiry)</button></span>
+      <div className="hero">
+        <div className="wrap hero-grid">
+          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }}>
+            <span className="pill"><span className="dot" /> Built for bad-network Nigeria · Stellar Hacks: Full Orbit</span>
+            <h1>Offline money,<br />handed over <span className="hl">like cash</span>,<br />settled on <span className="hl2">Stellar</span>.</h1>
+            <p className="lede">KudiQR turns crypto into a paper voucher. Lock value in a Soroban escrow, hand over a code or QR with zero internet, and let the recipient redeem later — double-spend proof, refundable if unclaimed.</p>
+            <div className="cta-row">
+              <Link className="btn" href="/app">Create a voucher →</Link>
+              <Link className="btn ghost" href="/app?tab=redeem">Redeem a code</Link>
             </div>
-          ))}
-        </section>
-      )}
-      <p className="muted">Testnet only — no real funds. Bearer instrument: whoever holds the code can redeem, like cash.</p>
+            <p className="muted" style={{ marginTop: 18, fontSize: ".9rem" }}>Works with Freighter, Albedo (mobile), xBull, Hana, Lobstr & more · Free testnet XLM via friendbot</p>
+          </motion.div>
+          <motion.div className="vcard-scene" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, delay: 0.15 }}>
+            <div className="chip-float" style={{ top: 0, left: 0 }}>📵 No network? No problem.</div>
+            <div className="chip-float" style={{ bottom: 6, right: 0, animationDelay: "1.2s" }}>✅ Redeemed on Stellar</div>
+            <div className="vcard">
+              <div className="row"><span className="brand">KudiQR</span><span style={{ fontWeight: 700 }}>VOUCHER</span></div>
+              <div className="amt">25 XLM</div>
+              <div className="code">KUDI-7F3K-9QX2-…</div>
+              <div style={{ fontSize: ".85rem", fontWeight: 600 }}>Bearer value · expires in 7 days</div>
+              <div className="qrbox" aria-hidden>
+                <svg width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" fill="#fff"/><g fill="#07110c">{[0,1,2,3,4,5,6,7].map(r=>[0,1,2,3,4,5,6,7].map(c=>((r*7+c*13)%3===0)?<rect key={r+"-"+c} x={4+c*7} y={4+r*7} width="6" height="6"/>:null))}</g></svg>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+
+      <section style={{ paddingTop: 8 }}>
+        <div className="wrap">
+          <div className="stats">
+            <div className="stat"><b>0</b><span>internet needed at handover</span></div>
+            <div className="stat"><b>~5s</b><span>Stellar settlement when redeeming</span></div>
+            <div className="stat"><b>6/6</b><span>contract tests passing (double-spend, expiry…)</span></div>
+            <div className="stat"><b>Live</b><span>contract {VOUCHER_CONTRACT_ID.slice(0, 8)}…{VOUCHER_CONTRACT_ID.slice(-4)} on testnet</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div className="wrap">
+          <motion.div {...fade}>
+            <p className="eyebrow">The problem</p>
+            <h2 className="big">Payments die exactly where<br />people need them most.</h2>
+            <p className="sub">Card machines, bank apps and mobile money all demand signal at the moment of payment. Cash works offline but is unsafe to carry and impossible to send ahead. Crypto normally needs both parties online. KudiQR breaks that assumption.</p>
+          </motion.div>
+          <div className="grid3">
+            {problems.map((p, i) => (
+              <motion.div key={p.title} className="card" {...fade} transition={{ ...fade.transition, delay: i * 0.12 }}>
+                <div className="icon">{p.icon}</div><h3>{p.title}</h3><p>{p.text}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="how" style={{ background: "var(--ink2)", borderBlock: "1px solid var(--line)" }}>
+        <div className="wrap">
+          <motion.div {...fade}>
+            <p className="eyebrow">How it works</p>
+            <h2 className="big">Online once. Offline handover.<br />Settled forever.</h2>
+          </motion.div>
+          <div className="grid3">
+            {steps.map((s, i) => (
+              <motion.div key={s.n} className="card" {...fade} transition={{ ...fade.transition, delay: i * 0.12 }}>
+                <div className="step-num">{s.n}</div><h3>{s.title}</h3><p>{s.text}</p>
+              </motion.div>
+            ))}
+          </div>
+          <motion.div className="card" {...fade} style={{ marginTop: 18 }}>
+            <h3>🔐 How the escrow protects everyone</h3>
+            <p>The secret code is generated on the sender's device; only its SHA-256 hash is stored in the Soroban contract with the locked funds. Redemption reveals the secret, the contract checks the hash, pays the recipient and burns the voucher in the same transaction. Wrong codes fail, copied codes can't be spent twice, expired vouchers refund to the sender. Proof on testnet: <a href={EXPLORER_TX("af8027d0781c5adaddf8ca8adb4c3ad56894baabefa2d796259bde65644064e6")} target="_blank" rel="noreferrer">voucher creation tx</a> · <a href={EXPLORER_TX("e729b971aaed11359a09275c33de5edc735cc8be1b6ce955487d4c308b77f1fa")} target="_blank" rel="noreferrer">redemption tx</a>.</p>
+          </motion.div>
+        </div>
+      </section>
+
+      <section>
+        <div className="wrap">
+          <motion.div {...fade}>
+            <p className="eyebrow">Use cases</p>
+            <h2 className="big">Made for real life,<br />not just demos.</h2>
+          </motion.div>
+          <div className="grid3">
+            {uses.map((u, i) => (
+              <motion.div key={u.title} className="card" {...fade} transition={{ ...fade.transition, delay: (i % 3) * 0.1 }}>
+                <div className="icon">{u.icon}</div><h3>{u.title}</h3><p>{u.text}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section style={{ paddingTop: 0 }}>
+        <div className="wrap" style={{ maxWidth: 820 }}>
+          <motion.div {...fade}>
+            <p className="eyebrow">FAQ</p>
+            <h2 className="big">Questions, answered straight.</h2>
+            {faqs.map(([q, a]) => (
+              <details key={q}><summary>{q}</summary><p>{a}</p></details>
+            ))}
+            <div className="cta-row" style={{ marginTop: 36 }}>
+              <Link className="btn" href="/app">Try it on testnet →</Link>
+              <a className="btn ghost" href="https://github.com/Devmaxin/kudiqr" target="_blank" rel="noreferrer">Read the code</a>
+            </div>
+          </motion.div>
+        </div>
+      </section>
     </main>
   );
 }

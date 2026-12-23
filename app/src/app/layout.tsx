@@ -1,5 +1,37 @@
 import "./globals.css";
-export const metadata = { title: "KudiQR — Offline money, handed over like cash, settled on Stellar", description: "Hand over value with no internet. Redeem later on Stellar." };
+import { Space_Grotesk, Inter } from "next/font/google";
+import Link from "next/link";
+
+const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-grotesk" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+
+export const metadata = {
+  title: "KudiQR — Offline money, handed over like cash, settled on Stellar",
+  description: "Hand over value with no internet — paper, SMS, QR. Redeem later on Stellar.",
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+  return (
+    <html lang="en" className={`${grotesk.variable} ${inter.variable}`}>
+      <body>
+        <header className="nav no-print">
+          <div className="wrap nav-in">
+            <Link className="logo" href="/">Kudi<b>QR</b></Link>
+            <span className="pill"><span className="dot" /> Stellar testnet · live</span>
+            <nav style={{ display: "flex", gap: 10 }}>
+              <Link className="btn ghost small" href="/#how">How it works</Link>
+              <Link className="btn small" href="/app">Open app →</Link>
+            </nav>
+          </div>
+        </header>
+        {children}
+        <footer className="no-print">
+          <div className="wrap row">
+            <span><b style={{ color: "var(--cream)" }}>KudiQR</b> — offline money, handed over like cash, settled on Stellar.</span>
+            <span>Stellar Hacks: Full Orbit · Testnet only, no real funds · <a href="https://github.com/Devmaxin/kudiqr" target="_blank" rel="noreferrer">GitHub</a></span>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
 }
