@@ -87,3 +87,21 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--lime);outline-of
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 @media(max-width:640px){.nav .pill{display:none}.nav .btn.ghost{display:none}.hero{padding:44px 0 40px}}
+
+/* Lucide icons */
+.logo{display:inline-flex;align-items:center;gap:8px}
+.logo svg{color:var(--lime)}
+.card .icon{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:16px;background:rgba(182,243,76,.12);border:1px solid var(--line);color:var(--lime)}
+.chip-float{display:inline-flex;align-items:center;gap:8px}
+.chip-float svg{color:var(--lime);flex:none}
+.icon-heading{display:inline-flex;align-items:center;gap:9px;flex-wrap:wrap}
+.icon-heading svg{flex:none}
+.tab{display:inline-flex;align-items:center;gap:8px}
+.status-inline{display:inline-flex;align-items:center;gap:5px;vertical-align:-2px}
+summary{display:flex;align-items:center;justify-content:space-between;gap:16px}
+summary::after{content:none}
+.faq-icon{color:var(--lime);flex:none;transition:transform .25s}
+details[open] .faq-icon{transform:rotate(45deg)}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+a svg{vertical-align:-2px}

@@ -2,6 +2,11 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { VOUCHER_CONTRACT_ID, EXPLORER_TX } from "@/lib/config";
+import { Ambulance, ArrowRight, ArrowUpRight, BriefcaseBusiness, Bus, CheckCircle2, Gift, GraduationCap, Plus, QrCode, ShieldCheck, ShoppingCart, Store, Ticket, Users, WifiOff, type LucideIcon } from "lucide-react";
+
+const I = ({ icon: Icon, size = 20 }: { icon: LucideIcon; size?: number }) => (
+  <Icon size={size} strokeWidth={2} aria-hidden />
+);
 
 const fade = {
   initial: { opacity: 0, y: 28 },
@@ -11,9 +16,9 @@ const fade = {
 };
 
 const problems = [
-  { icon: "🛒", title: "The market stall", text: "Transfer hangs, POS says “network error”, queue grows. The seller can't wait for your bank app to wake up." },
-  { icon: "🚌", title: "The motor park", text: "Conductors and drivers move fast and signal drops between towns. Cash is king — and a robbery risk." },
-  { icon: "🎓", title: "The hostel corridor", text: "Splitting generator fuel, food runs and printing money among roommates shouldn't need everybody online at once." },
+  { icon: ShoppingCart, title: "The market stall", text: "Transfer hangs, POS says “network error”, queue grows. The seller can't wait for your bank app to wake up." },
+  { icon: Bus, title: "The motor park", text: "Conductors and drivers move fast and signal drops between towns. Cash is king — and a robbery risk." },
+  { icon: GraduationCap, title: "The hostel corridor", text: "Splitting generator fuel, food runs and printing money among roommates shouldn't need everybody online at once." },
 ];
 const steps = [
   { n: "01", title: "Lock it online", text: "Sender locks XLM in a Soroban escrow contract against a secret code generated on their device. Only the hash of the secret goes on-chain." },
@@ -21,12 +26,12 @@ const steps = [
   { n: "03", title: "Redeem when back online", text: "Recipient enters the code in any Stellar wallet. The contract verifies it, pays out, and marks the voucher spent — double-spending is impossible." },
 ];
 const uses = [
-  { icon: "🎟️", title: "Event & campus bounties", text: "Batch-create 10 vouchers, print the sheet, hand them out at the door. Unclaimed ones refund automatically after expiry." },
-  { icon: "👨‍👩‍👧", title: "Family support, sent ahead", text: "Create vouchers before you travel. Your people redeem when they reach network — no “send account number” dance." },
-  { icon: "🧑🏾‍💼", title: "Pay helpers & riders", text: "A code by SMS is payment they can collect later, even if their phone is dead right now." },
-  { icon: "🏪", title: "Market-day float", text: "Traders accept voucher codes all day offline and redeem the stack in the evening in one session." },
-  { icon: "🎁", title: "Gifts that feel like cash", text: "A printed KudiQR card in an envelope — bearer value with bank-grade settlement behind it." },
-  { icon: "🚑", title: "Emergency value", text: "Pre-made vouchers in a drawer. Whoever holds one can redeem it when it matters, no PINs to remember." },
+  { icon: Ticket, title: "Event & campus bounties", text: "Batch-create 10 vouchers, print the sheet, hand them out at the door. Unclaimed ones refund automatically after expiry." },
+  { icon: Users, title: "Family support, sent ahead", text: "Create vouchers before you travel. Your people redeem when they reach network — no “send account number” dance." },
+  { icon: BriefcaseBusiness, title: "Pay helpers & riders", text: "A code by SMS is payment they can collect later, even if their phone is dead right now." },
+  { icon: Store, title: "Market-day float", text: "Traders accept voucher codes all day offline and redeem the stack in the evening in one session." },
+  { icon: Gift, title: "Gifts that feel like cash", text: "A printed KudiQR card in an envelope — bearer value with bank-grade settlement behind it." },
+  { icon: Ambulance, title: "Emergency value", text: "Pre-made vouchers in a drawer. Whoever holds one can redeem it when it matters, no PINs to remember." },
 ];
 const faqs = [
   ["Is this real money?", "This demo runs on Stellar testnet with free test XLM — no real funds. The same contract is token-agnostic, so on mainnet it can escrow USDC or any Stellar asset."],
@@ -46,21 +51,21 @@ export default function Landing() {
             <h1>Offline money,<br />handed over <span className="hl">like cash</span>,<br />settled on <span className="hl2">Stellar</span>.</h1>
             <p className="lede">KudiQR turns crypto into a paper voucher. Lock value in a Soroban escrow, hand over a code or QR with zero internet, and let the recipient redeem later — double-spend proof, refundable if unclaimed.</p>
             <div className="cta-row">
-              <Link className="btn" href="/app">Create a voucher →</Link>
+              <Link className="btn" href="/app"><Ticket size={18} strokeWidth={2} aria-hidden /> Create a voucher <ArrowRight size={18} strokeWidth={2} aria-hidden /></Link>
               <Link className="btn ghost" href="/app?tab=redeem">Redeem a code</Link>
             </div>
             <p className="muted" style={{ marginTop: 18, fontSize: ".9rem" }}>Works with Freighter, Albedo (mobile), xBull, Hana, Lobstr & more · Free testnet XLM via friendbot</p>
           </motion.div>
           <motion.div className="vcard-scene" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, delay: 0.15 }}>
-            <div className="chip-float" style={{ top: 0, left: 0 }}>📵 No network? No problem.</div>
-            <div className="chip-float" style={{ bottom: 6, right: 0, animationDelay: "1.2s" }}>✅ Redeemed on Stellar</div>
+            <div className="chip-float" style={{ top: 0, left: 0 }}><WifiOff size={16} strokeWidth={2} aria-hidden /> No network? No problem.</div>
+            <div className="chip-float" style={{ bottom: 6, right: 0, animationDelay: "1.2s" }}><CheckCircle2 size={16} strokeWidth={2} aria-hidden /> Redeemed on Stellar</div>
             <div className="vcard">
               <div className="row"><span className="brand">KudiQR</span><span style={{ fontWeight: 700 }}>VOUCHER</span></div>
               <div className="amt">25 XLM</div>
               <div className="code">KUDI-7F3K-9QX2-…</div>
               <div style={{ fontSize: ".85rem", fontWeight: 600 }}>Bearer value · expires in 7 days</div>
               <div className="qrbox" aria-hidden>
-                <svg width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" fill="#fff"/><g fill="#07110c">{[0,1,2,3,4,5,6,7].map(r=>[0,1,2,3,4,5,6,7].map(c=>((r*7+c*13)%3===0)?<rect key={r+"-"+c} x={4+c*7} y={4+r*7} width="6" height="6"/>:null))}</g></svg>
+                <QrCode size={64} strokeWidth={1.75} color="#07110c" aria-hidden />
               </div>
             </div>
           </motion.div>
@@ -88,7 +93,7 @@ export default function Landing() {
           <div className="grid3">
             {problems.map((p, i) => (
               <motion.div key={p.title} className="card" {...fade} transition={{ ...fade.transition, delay: i * 0.12 }}>
-                <div className="icon">{p.icon}</div><h3>{p.title}</h3><p>{p.text}</p>
+                <div className="icon"><I icon={p.icon} size={26} /></div><h3>{p.title}</h3><p>{p.text}</p>
               </motion.div>
             ))}
           </div>
@@ -109,7 +114,7 @@ export default function Landing() {
             ))}
           </div>
           <motion.div className="card" {...fade} style={{ marginTop: 18 }}>
-            <h3>🔐 How the escrow protects everyone</h3>
+            <h3 className="icon-heading"><ShieldCheck size={22} strokeWidth={2} aria-hidden /> How the escrow protects everyone</h3>
             <p>The secret code is generated on the sender's device; only its SHA-256 hash is stored in the Soroban contract with the locked funds. Redemption reveals the secret, the contract checks the hash, pays the recipient and burns the voucher in the same transaction. Wrong codes fail, copied codes can't be spent twice, expired vouchers refund to the sender. Proof on testnet: <a href={EXPLORER_TX("af8027d0781c5adaddf8ca8adb4c3ad56894baabefa2d796259bde65644064e6")} target="_blank" rel="noreferrer">voucher creation tx</a> · <a href={EXPLORER_TX("e729b971aaed11359a09275c33de5edc735cc8be1b6ce955487d4c308b77f1fa")} target="_blank" rel="noreferrer">redemption tx</a>.</p>
           </motion.div>
         </div>
@@ -124,7 +129,7 @@ export default function Landing() {
           <div className="grid3">
             {uses.map((u, i) => (
               <motion.div key={u.title} className="card" {...fade} transition={{ ...fade.transition, delay: (i % 3) * 0.1 }}>
-                <div className="icon">{u.icon}</div><h3>{u.title}</h3><p>{u.text}</p>
+                <div className="icon"><I icon={u.icon} size={26} /></div><h3>{u.title}</h3><p>{u.text}</p>
               </motion.div>
             ))}
           </div>
@@ -137,11 +142,11 @@ export default function Landing() {
             <p className="eyebrow">FAQ</p>
             <h2 className="big">Questions, answered straight.</h2>
             {faqs.map(([q, a]) => (
-              <details key={q}><summary>{q}</summary><p>{a}</p></details>
+              <details key={q}><summary>{q}<Plus className="faq-icon" size={20} strokeWidth={2} aria-hidden /></summary><p>{a}</p></details>
             ))}
             <div className="cta-row" style={{ marginTop: 36 }}>
-              <Link className="btn" href="/app">Try it on testnet →</Link>
-              <a className="btn ghost" href="https://github.com/Devmaxin/kudiqr" target="_blank" rel="noreferrer">Read the code</a>
+              <Link className="btn" href="/app">Try it on testnet <ArrowRight size={18} strokeWidth={2} aria-hidden /></Link>
+              <a className="btn ghost" href="https://github.com/Devmaxin/kudiqr" target="_blank" rel="noreferrer">Read the code <ArrowUpRight size={16} strokeWidth={2} aria-hidden /></a>
             </div>
           </motion.div>
         </div>

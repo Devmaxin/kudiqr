@@ -7,6 +7,14 @@ import { createVoucher, redeemVoucher, refundVoucher, getBalance, fundWithFriend
 import { connectWallet, disconnectWallet, WC_PROJECT_ID } from "@/lib/wallet";
 import { generateSecret, secretToCode, codeToSecret, sha256 } from "@/lib/voucher";
 import { EXPLORER_TX, VOUCHER_CONTRACT_ID } from "@/lib/config";
+import { Banknote, CheckCircle2, Clock, Copy, Droplets, ExternalLink, History, Hourglass, LoaderCircle, LogOut, MessageCircle, MessageSquare, Printer, RefreshCcw, ScanLine, Ticket, Undo2, Wallet, WalletCards, type LucideIcon } from "lucide-react";
+
+const TABS: { id: string; label: string; icon: LucideIcon }[] = [
+  { id: "create", label: "Create", icon: Ticket },
+  { id: "redeem", label: "Redeem", icon: Banknote },
+  { id: "mine", label: "My vouchers", icon: WalletCards },
+  { id: "activity", label: "Activity", icon: History },
+];
 
 type Voucher = { id: string; code: string; amount: string; note: string; created: string; expiry: number; tx: string; qr?: string; status: string };
 type Toast = { id: number; msg: string; err?: boolean };
@@ -77,7 +85,7 @@ function AppInner() {
     const next = [...out.map(({ qr, ...v }) => v), ...mine];
     setMine(next); localStorage.setItem("kudiqr-mine", JSON.stringify(next));
     log(`Created ${out.length} voucher(s) of ${amount} XLM`, out[0]?.tx);
-    toast(`🎟️ ${out.length} voucher(s) ready — hand over the code offline!`);
+    toast(`${out.length} voucher(s) ready — hand over the code offline!`);
   });
   const redeem = () => run("redeem", async () => {
     const secret = codeToSecret(redeemCode);
@@ -85,7 +93,7 @@ function AppInner() {
     const { hash: tx } = await redeemVoucher(address, secret, dest);
     setRedeemTx(tx); setConfetti(true); setTimeout(() => setConfetti(false), 3000);
     log(`Redeemed voucher to ${dest.slice(0, 6)}…`, tx);
-    toast("🎉 Redeemed! Funds are in the wallet.");
+    toast("Redeemed! Funds are in the wallet.");
   });
   const refund = (v: Voucher) => run("refund" + v.id, async () => {
     const { hash: tx } = await refundVoucher(address, Number(v.id));
@@ -93,7 +101,7 @@ function AppInner() {
     setMine(next); localStorage.setItem("kudiqr-mine", JSON.stringify(next));
     log(`Refunded voucher #${v.id}`, tx); toast(`Voucher #${v.id} refunded to your wallet`);
   });
-  const shareText = (v: Voucher) => encodeURIComponent(`🎟️ KudiQR voucher: ${v.amount} XLM${v.note ? ` (${v.note})` : ""}\nCode: ${v.code}\nRedeem: https://usekudiqr.vercel.app/app?tab=redeem&code=${encodeURIComponent(v.code)}`);
+  const shareText = (v: Voucher) => encodeURIComponent(`KudiQR voucher: ${v.amount} XLM${v.note ? ` (${v.note})` : ""}\nCode: ${v.code}\nRedeem: https://usekudiqr.vercel.app/app?tab=redeem&code=${encodeURIComponent(v.code)}`);
   const daysLeft = (v: Voucher) => Math.max(0, Math.ceil(((v.expiry ?? 0) - Date.now()) / 86400000));
 
   return (
@@ -104,25 +112,25 @@ function AppInner() {
       <div className="card no-print" style={{ marginTop: 18 }}>
         <div className="row">
           <div>
-            <b>{address ? "🟢 Wallet connected" : "Connect a wallet"}</b>
+            <b className="icon-heading"><Wallet size={18} strokeWidth={2} aria-hidden /> {address ? "Wallet connected" : "Connect a wallet"}{address && <CheckCircle2 size={16} strokeWidth={2} color="var(--lime)" aria-hidden />}</b>
             <p className="muted" style={{ margin: "6px 0 0" }}>
               {address ? `${address.slice(0, 8)}…${address.slice(-6)}${balance ? ` · ${balance} XLM` : ""}`
                 : "Freighter, Albedo (works on mobile browsers — no extension), xBull, Hana, Lobstr, HOT…"}
             </p>
-            {!WC_PROJECT_ID && !address && <p className="muted" style={{ fontSize: ".82rem" }}>📱 On mobile? Pick <b>Albedo</b> or <b>xBull</b> in the wallet list — they open in your browser. WalletConnect QR activates when a project ID is configured.</p>}
+            {!WC_PROJECT_ID && !address && <p className="muted" style={{ fontSize: ".82rem" }}>On mobile? Pick <b>Albedo</b> or <b>xBull</b> in the wallet list — they open in your browser. WalletConnect QR activates when a project ID is configured.</p>}
           </div>
           {address ? (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button className="btn ghost small" disabled={!!busy} onClick={() => run("fund", async () => { await fundWithFriendbot(address); toast("Friendbot sent test XLM 💧"); })}>💧 Get test XLM</button>
-              <button className="btn ghost small" onClick={async () => { await disconnectWallet().catch(() => {}); setAddress(""); }}>Disconnect</button>
+              <button className="btn ghost small" disabled={!!busy} onClick={() => run("fund", async () => { await fundWithFriendbot(address); toast("Friendbot sent test XLM"); })}><Droplets size={16} strokeWidth={2} aria-hidden /> Get test XLM</button>
+              <button className="btn ghost small" onClick={async () => { await disconnectWallet().catch(() => {}); setAddress(""); }}><LogOut size={16} strokeWidth={2} aria-hidden /> Disconnect</button>
             </div>
           ) : <button className="btn" disabled={!!busy} onClick={connect}>{busy === "connect" ? "Opening wallets…" : "Connect wallet"}</button>}
         </div>
       </div>
 
       <div className="tabs no-print">
-        {[["create", "🎟️ Create"], ["redeem", "💸 Redeem"], ["mine", "🗂️ My vouchers"], ["activity", "🧾 Activity"]].map(([id, label]) => (
-          <button key={id} className={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>{label}</button>
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button key={id} className={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}><Icon size={16} strokeWidth={2} aria-hidden /> {label}</button>
         ))}
       </div>
 
@@ -159,9 +167,9 @@ function AppInner() {
               <h2 style={{ marginTop: 0 }}>Redeem a voucher</h2>
               <p className="muted">Got a code offline? Enter it now that you have network. Funds go to your wallet — or paste someone else's address.</p>
               <div className="timeline">
-                <div className="tl-step done"><div className="ball">🎟️</div>Code received</div><div className="tl-line" />
-                <div className={`tl-step ${redeemCode ? "done" : ""}`}><div className="ball">🔎</div>Verify</div><div className="tl-line" />
-                <div className={`tl-step ${redeemTx ? "done" : ""}`}><div className="ball">💸</div>Paid</div>
+                <div className="tl-step done"><div className="ball"><Ticket size={16} strokeWidth={2} aria-hidden /></div>Code received</div><div className="tl-line" />
+                <div className={`tl-step ${redeemCode ? "done" : ""}`}><div className="ball"><ScanLine size={16} strokeWidth={2} aria-hidden /></div>Verify</div><div className="tl-line" />
+                <div className={`tl-step ${redeemTx ? "done" : ""}`}><div className="ball"><Banknote size={16} strokeWidth={2} aria-hidden /></div>Paid</div>
               </div>
               <label>Voucher code</label>
               <input value={redeemCode} onChange={(e) => setRedeemCode(e.target.value)} placeholder="KUDI-XXXX-XXXX-…" style={{ fontFamily: "ui-monospace,monospace" }} />
@@ -170,7 +178,7 @@ function AppInner() {
               <button className="btn" style={{ marginTop: 22 }} disabled={!address || !redeemCode || !!busy} onClick={redeem}>
                 {busy === "redeem" ? "Redeeming…" : address ? "Redeem now" : "Connect wallet first"}
               </button>
-              {redeemTx && <p className="ok">🎉 Redeemed! <a href={EXPLORER_TX(redeemTx)} target="_blank" rel="noreferrer">View transaction ↗</a></p>}
+              {redeemTx && <p className="ok icon-heading"><CheckCircle2 size={18} strokeWidth={2} aria-hidden /> Redeemed! <a href={EXPLORER_TX(redeemTx)} target="_blank" rel="noreferrer">View transaction <ExternalLink size={14} strokeWidth={2} aria-hidden /></a></p>}
             </section>
           )}
 
@@ -181,10 +189,10 @@ function AppInner() {
               {mine.map((v) => (
                 <div key={v.tx} className="row" style={{ borderBottom: "1px solid var(--line)", padding: "14px 0" }}>
                   <span><b>#{v.id}</b> · {v.amount} XLM{v.note ? ` · ${v.note}` : ""}<br />
-                    <span className="muted" style={{ fontSize: ".85rem" }}>{v.status === "refunded" ? "↩️ refunded" : v.expiry && v.expiry < Date.now() ? "⌛ expired — refund available" : `⏳ ${daysLeft(v)} day(s) left`} · {new Date(v.created).toLocaleDateString()}</span></span>
+                    <span className="muted" style={{ fontSize: ".85rem" }}>{v.status === "refunded" ? <span className="status-inline"><Undo2 size={14} strokeWidth={2} aria-hidden /> refunded</span> : v.expiry && v.expiry < Date.now() ? <span className="status-inline"><Hourglass size={14} strokeWidth={2} aria-hidden /> expired — refund available</span> : <span className="status-inline"><Clock size={14} strokeWidth={2} aria-hidden /> {daysLeft(v)} day(s) left</span>} · {new Date(v.created).toLocaleDateString()}</span></span>
                   <span style={{ display: "flex", gap: 8 }}>
-                    <a className="btn ghost small" href={EXPLORER_TX(v.tx)} target="_blank" rel="noreferrer">tx ↗</a>
-                    <button className="btn ghost small" disabled={!address || !!busy || v.status === "refunded"} onClick={() => refund(v)}>{busy === "refund" + v.id ? "…" : "Refund"}</button>
+                    <a className="btn ghost small" href={EXPLORER_TX(v.tx)} target="_blank" rel="noreferrer">tx <ExternalLink size={13} strokeWidth={2} aria-hidden /></a>
+                    <button className="btn ghost small" disabled={!address || !!busy || v.status === "refunded"} onClick={() => refund(v)}>{busy === "refund" + v.id ? <LoaderCircle className="spin" size={15} strokeWidth={2} aria-hidden /> : <RefreshCcw size={15} strokeWidth={2} aria-hidden />} Refund</button>
                   </span>
                 </div>
               ))}
@@ -199,10 +207,10 @@ function AppInner() {
               {activity.map((a, i) => (
                 <div key={i} className="row" style={{ borderBottom: "1px solid var(--line)", padding: "12px 0" }}>
                   <span>{a.msg}<br /><span className="muted" style={{ fontSize: ".82rem" }}>{new Date(a.at).toLocaleString()}</span></span>
-                  {a.tx && <a href={EXPLORER_TX(a.tx)} target="_blank" rel="noreferrer">tx ↗</a>}
+                  {a.tx && <a href={EXPLORER_TX(a.tx)} target="_blank" rel="noreferrer">tx <ExternalLink size={13} strokeWidth={2} aria-hidden /></a>}
                 </div>
               ))}
-              <p className="muted" style={{ fontSize: ".85rem" }}>Contract: <a href={`https://stellar.expert/explorer/testnet/contract/${VOUCHER_CONTRACT_ID}`} target="_blank" rel="noreferrer">{VOUCHER_CONTRACT_ID.slice(0, 10)}…↗</a></p>
+              <p className="muted" style={{ fontSize: ".85rem" }}>Contract: <a href={`https://stellar.expert/explorer/testnet/contract/${VOUCHER_CONTRACT_ID}`} target="_blank" rel="noreferrer">{VOUCHER_CONTRACT_ID.slice(0, 10)}… <ExternalLink size={13} strokeWidth={2} aria-hidden /></a></p>
             </section>
           )}
         </motion.div>
@@ -210,8 +218,8 @@ function AppInner() {
 
       {created.length > 0 && (
         <div style={{ marginTop: 28 }}>
-          <div className="row no-print"><h2 className="display">Your voucher{created.length > 1 ? "s" : ""} 🎟️</h2>
-            <button className="btn ghost small" onClick={() => window.print()}>🖨️ Print {created.length > 1 ? "sheet" : "voucher"}</button></div>
+          <div className="row no-print"><h2 className="display icon-heading"><Ticket size={24} strokeWidth={2} aria-hidden /> Your voucher{created.length > 1 ? "s" : ""}</h2>
+            <button className="btn ghost small" onClick={() => window.print()}><Printer size={16} strokeWidth={2} aria-hidden /> Print {created.length > 1 ? "sheet" : "voucher"}</button></div>
           <div className={created.length > 1 ? "sheet" : ""}>
             {created.map((v) => (
               <motion.div key={v.tx} className="voucher-print" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }}>
@@ -222,10 +230,10 @@ function AppInner() {
                 <p className="code-big">{v.code}</p>
                 <p className="muted">Anyone with this code can redeem it once, within {days} day(s). Treat it like cash.</p>
                 <div className="share-row no-print">
-                  <button className="btn ghost small" onClick={() => { navigator.clipboard.writeText(v.code); toast("Code copied 📋"); }}>Copy code</button>
-                  <a className="btn ghost small" href={`https://wa.me/?text=${shareText(v)}`} target="_blank" rel="noreferrer">WhatsApp</a>
-                  <a className="btn ghost small" href={`sms:?&body=${shareText(v)}`}>SMS</a>
-                  <a className="btn ghost small" href={EXPLORER_TX(v.tx)} target="_blank" rel="noreferrer">tx ↗</a>
+                  <button className="btn ghost small" onClick={() => { navigator.clipboard.writeText(v.code); toast("Code copied"); }}><Copy size={15} strokeWidth={2} aria-hidden /> Copy code</button>
+                  <a className="btn ghost small" href={`https://wa.me/?text=${shareText(v)}`} target="_blank" rel="noreferrer"><MessageCircle size={15} strokeWidth={2} aria-hidden /> WhatsApp</a>
+                  <a className="btn ghost small" href={`sms:?&body=${shareText(v)}`}><MessageSquare size={15} strokeWidth={2} aria-hidden /> SMS</a>
+                  <a className="btn ghost small" href={EXPLORER_TX(v.tx)} target="_blank" rel="noreferrer">tx <ExternalLink size={13} strokeWidth={2} aria-hidden /></a>
                 </div>
               </motion.div>
             ))}

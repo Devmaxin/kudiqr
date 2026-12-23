@@ -1,6 +1,7 @@
 import "./globals.css";
 import { Space_Grotesk, Inter } from "next/font/google";
 import Link from "next/link";
+import { ArrowRight, QrCode } from "lucide-react";
 
 const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-grotesk" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -16,11 +17,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="nav no-print">
           <div className="wrap nav-in">
-            <Link className="logo" href="/">Kudi<b>QR</b></Link>
+            <Link className="logo" href="/"><QrCode size={24} strokeWidth={2.25} aria-hidden /> Kudi<b>QR</b></Link>
             <span className="pill"><span className="dot" /> Stellar testnet · live</span>
             <nav style={{ display: "flex", gap: 10 }}>
               <Link className="btn ghost small" href="/#how">How it works</Link>
-              <Link className="btn small" href="/app">Open app →</Link>
+              <Link className="btn small" href="/app">Open app <ArrowRight size={16} strokeWidth={2} aria-hidden /></Link>
             </nav>
           </div>
         </header>

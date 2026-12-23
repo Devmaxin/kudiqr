@@ -12,6 +12,7 @@
     "@stellar/freighter-api": "^6.0.2",
     "@stellar/stellar-sdk": "^17.5.0",
     "framer-motion": "^15.0.3",
+    "lucide-react": "^1.95.0",
     "next": "^15.0.0",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
