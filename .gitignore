@@ -5,3 +5,4 @@ target/
 !.env.example
 *.wasm
 .DS_Store
+docs/*.png

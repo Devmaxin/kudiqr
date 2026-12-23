@@ -4,10 +4,10 @@ import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import QRCode from "qrcode";
 import { createVoucher, redeemVoucher, refundVoucher, getBalance, fundWithFriendbot } from "@/lib/stellar";
-import { connectWallet, disconnectWallet, WC_PROJECT_ID } from "@/lib/wallet";
+import { connectWallet, connectWith, disconnectWallet, detectInjected, bitgetDeepLink, WC_PROJECT_ID, type WalletId } from "@/lib/wallet";
 import { generateSecret, secretToCode, codeToSecret, sha256 } from "@/lib/voucher";
 import { EXPLORER_TX, VOUCHER_CONTRACT_ID } from "@/lib/config";
-import { Banknote, CheckCircle2, Clock, Copy, Droplets, ExternalLink, History, Hourglass, LoaderCircle, LogOut, MessageCircle, MessageSquare, Printer, RefreshCcw, ScanLine, Ticket, Undo2, Wallet, WalletCards, type LucideIcon } from "lucide-react";
+import { Banknote, CheckCircle2, Clock, Copy, Droplets, ExternalLink, History, Hourglass, LoaderCircle, LogOut, MessageCircle, MessageSquare, Printer, RefreshCcw, ScanLine, Ticket, Undo2, Wallet, WalletCards, Smartphone, Link2, Info, ExternalLink as ExtIcon, type LucideIcon } from "lucide-react";
 
 const TABS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "create", label: "Create", icon: Ticket },
@@ -40,10 +40,15 @@ function AppInner() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [confetti, setConfetti] = useState(false);
   const [ngnRate, setNgnRate] = useState<number | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
+  const [injected, setInjected] = useState({ bitgetStellar: false, metamaskEvm: false, anyEvm: false });
 
   useEffect(() => {
     setMine(JSON.parse(localStorage.getItem("kudiqr-mine") ?? "[]"));
     setActivity(JSON.parse(localStorage.getItem("kudiqr-activity") ?? "[]"));
+    setIsMobile(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+    setInjected(detectInjected());
+    const t = setTimeout(() => setInjected(detectInjected()), 1200);
     fetch("https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=ngn")
       .then((r) => r.json()).then((j) => setNgnRate(j?.stellar?.ngn ?? null)).catch(() => {});
   }, []);
@@ -71,6 +76,10 @@ function AppInner() {
   const connect = () => run("connect", async () => {
     const a = await connectWallet(); setAddress(a); toast("Wallet connected (testnet)");
   });
+  const connectDirect = (id: WalletId, label: string) => run("connect", async () => {
+    const a = await connectWith(id); setAddress(a); toast(`${label} connected (testnet)`);
+  });
+  const copyAppLink = async () => { await navigator.clipboard.writeText(window.location.href); toast("Link copied — paste it in your wallet app's browser"); };
   const create = () => run("create", async () => {
     const out: Voucher[] = [];
     for (let i = 0; i < batch; i++) {
@@ -117,7 +126,8 @@ function AppInner() {
               {address ? `${address.slice(0, 8)}…${address.slice(-6)}${balance ? ` · ${balance} XLM` : ""}`
                 : "Freighter, Albedo (works on mobile browsers — no extension), xBull, Hana, Lobstr, HOT…"}
             </p>
-            {!WC_PROJECT_ID && !address && <p className="muted" style={{ fontSize: ".82rem" }}>On mobile? Pick <b>Albedo</b> or <b>xBull</b> in the wallet list — they open in your browser. WalletConnect QR activates when a project ID is configured.</p>}
+            {!address && isMobile && <p className="muted" style={{ fontSize: ".85rem" }}><Info size={14} strokeWidth={2} aria-hidden /> On mobile, your browser can&apos;t detect wallet apps you have installed — that&apos;s why they show as &ldquo;install&rdquo;. Use <b>Albedo</b> or <b>xBull</b> below (they work right here), or open this page inside your wallet app&apos;s browser.</p>}
+            {!address && injected.metamaskEvm && <p className="muted" style={{ fontSize: ".85rem" }}>MetaMask detected — note MetaMask is an EVM wallet and can&apos;t sign Stellar transactions, so it can&apos;t connect to KudiQR. Use a Stellar wallet below.</p>}
           </div>
           {address ? (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -126,6 +136,26 @@ function AppInner() {
             </div>
           ) : <button className="btn" disabled={!!busy} onClick={connect}>{busy === "connect" ? "Opening wallets…" : "Connect wallet"}</button>}
         </div>
+        {!address && isMobile && (
+          <div style={{ marginTop: 16, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
+            <b className="icon-heading"><Smartphone size={16} strokeWidth={2} aria-hidden /> Connect on this phone</b>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+              <button className="btn small" disabled={!!busy} onClick={() => connectDirect("albedo", "Albedo")}>Albedo — works here</button>
+              <button className="btn ghost small" disabled={!!busy} onClick={() => connectDirect("xbull", "xBull")}>xBull — works here</button>
+              {injected.bitgetStellar
+                ? <button className="btn ghost small" disabled={!!busy} onClick={() => connectDirect("BitgetWallet", "Bitget")}>Bitget detected — connect</button>
+                : <a className="btn ghost small" href={typeof window !== "undefined" ? bitgetDeepLink(window.location.href) : "#"}>Open in Bitget Wallet <ExtIcon size={14} strokeWidth={2} aria-hidden /></a>}
+              {WC_PROJECT_ID
+                ? <button className="btn ghost small" disabled={!!busy} onClick={() => connectDirect("wallet_connect", "WalletConnect")}>Freighter / Lobstr (WalletConnect)</button>
+                : <span className="muted" style={{ fontSize: ".82rem", alignSelf: "center" }}>Freighter Mobile / Lobstr via WalletConnect: coming once a project ID is configured.</span>}
+              <button className="btn ghost small" onClick={copyAppLink}><Link2 size={15} strokeWidth={2} aria-hidden /> Copy link for wallet browser</button>
+            </div>
+            <p className="muted" style={{ fontSize: ".82rem", marginTop: 10 }}>Already have Bitget/Freighter/Lobstr installed? Tap &ldquo;Open in Bitget Wallet&rdquo; or copy this link and paste it into your wallet app&apos;s built-in browser — then connect there. Set the wallet network to <b>Testnet</b>.</p>
+          </div>
+        )}
+        {!address && !isMobile && injected.bitgetStellar && (
+          <p className="muted" style={{ fontSize: ".85rem", marginTop: 12 }}>Bitget Wallet detected in this browser. <button className="btn ghost small" disabled={!!busy} onClick={() => connectDirect("BitgetWallet", "Bitget")}>Connect Bitget directly</button></p>
+        )}
       </div>
 
       <div className="tabs no-print">
