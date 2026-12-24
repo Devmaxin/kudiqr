@@ -107,7 +107,7 @@ details[open] .faq-icon{transform:rotate(45deg)}
 a svg{vertical-align:-2px}
 
 /* ---- KudiQR lime voucher card (app / share image / print) ---- */
-.kcard{position:relative;width:min(520px,100%);aspect-ratio:1.586;border-radius:28px;padding:26px 28px;color:#0a1606;overflow:hidden;background:linear-gradient(128deg,#e4ff8f 0%,#c8f94f 34%,#a8ec2e 62%,#8fe01f 100%);box-shadow:0 30px 64px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.65);font-family:var(--font-inter),system-ui,sans-serif;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.kcard{position:relative;width:min(520px,100%);min-height:300px;display:flex;flex-direction:column;border-radius:28px;padding:26px 28px;color:#0a1606;overflow:hidden;background:linear-gradient(128deg,#e4ff8f 0%,#c8f94f 34%,#a8ec2e 62%,#8fe01f 100%);box-shadow:0 30px 64px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.65);font-family:var(--font-inter),system-ui,sans-serif;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .kcard-shine{position:absolute;inset:0;background:radial-gradient(560px 300px at var(--gx,18%) var(--gy,-10%),rgba(255,255,255,.5),transparent 60%);pointer-events:none}
 .kcard-head{display:flex;justify-content:space-between;align-items:baseline;position:relative}
 .kcard-brand{font-family:var(--font-grotesk),sans-serif;font-weight:700;font-size:clamp(1.25rem,4.5vw,1.7rem);letter-spacing:-.02em}
@@ -115,12 +115,14 @@ a svg{vertical-align:-2px}
 .kcard-amt{font-family:var(--font-grotesk),sans-serif;font-weight:700;font-size:clamp(2.4rem,9vw,3.9rem);line-height:1.05;margin-top:7%;letter-spacing:-.03em;position:relative}
 .kcard-amt span{font-size:.62em}
 .kcard-ngn{font-weight:600;font-size:.85rem;opacity:.75;margin-top:2px;position:relative}
-.kcard-note{margin-top:10px;font-weight:700;font-size:clamp(.92rem,3.4vw,1.08rem);background:rgba(10,22,6,.1);border:1px solid rgba(10,22,6,.18);border-radius:12px;padding:7px 12px;max-width:66%;position:relative;word-break:break-word}
-.kcard-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:.04em;font-size:clamp(.78rem,3vw,1rem);margin-top:12px;position:relative;word-break:break-all;max-width:68%}
-.kcard-foot{position:absolute;left:28px;right:150px;bottom:22px;display:flex;flex-direction:column;gap:2px}
-.kcard-bearer{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:clamp(.78rem,3vw,.95rem)}
+.kcard-note{margin-top:10px;align-self:flex-start;font-weight:700;font-size:clamp(.92rem,3.4vw,1.08rem);background:rgba(10,22,6,.1);border:1px solid rgba(10,22,6,.18);border-radius:12px;padding:7px 12px;max-width:100%;position:relative;word-break:break-word}
+.kcard-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:.04em;font-size:clamp(.78rem,3vw,1rem);margin-top:12px;position:relative;word-break:break-all;line-height:1.45}
+.kcard-bottom{margin-top:auto;padding-top:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;position:relative}
+.kcard-foot{display:flex;flex-direction:column;gap:3px;min-width:0;padding-bottom:4px}
+.kcard-bearer{display:flex;align-items:center;gap:6px;line-height:1.35;font-weight:700;font-size:clamp(.78rem,3vw,.95rem)}
+.kcard-bearer svg{flex:0 0 auto}
 .kcard-redeem{font-size:.78rem;font-weight:600;opacity:.72}
-.kcard-qr{position:absolute;right:22px;bottom:22px;background:#fff;border-radius:18px;padding:9px;line-height:0;box-shadow:0 10px 24px rgba(10,22,6,.22)}
+.kcard-qr{flex:0 0 auto;background:#fff;border-radius:18px;padding:9px;line-height:0;box-shadow:0 10px 24px rgba(10,22,6,.22)}
 .kcard-qr img{width:clamp(76px,20vw,104px);height:auto;display:block}
 .kcard-qr-fallback{display:grid;place-items:center;width:104px;height:104px;font-weight:800;color:#0a1606}
 .kcard.spent{filter:saturate(.45)}

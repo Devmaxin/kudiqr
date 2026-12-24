@@ -57,15 +57,17 @@ export default function VoucherCard(p: VoucherCardProps) {
       {ngn !== null && isFinite(ngn) && <div className="kcard-ngn">≈ ₦{ngn.toLocaleString()} estimate · Stellar testnet</div>}
       {p.note && <div className="kcard-note">&ldquo;{p.note}&rdquo;</div>}
       <div className="kcard-code">{p.code ?? "KUDI-••••-••••-••••"}</div>
-      <div className="kcard-foot">
-        <span className="kcard-bearer"><WifiOff size={14} strokeWidth={2.25} aria-hidden /> {expiryLabel(p.expiry, p.daysLeft, p.status)}</span>
-        <span className="kcard-redeem">Scan to redeem</span>
-      </div>
-      <div className="kcard-qr" aria-hidden>
-        {qr
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={qr} alt="" width={104} height={104} />
-          : <span className="kcard-qr-fallback">QR</span>}
+      <div className="kcard-bottom">
+        <div className="kcard-foot">
+          <span className="kcard-bearer"><WifiOff size={14} strokeWidth={2.25} aria-hidden /> {expiryLabel(p.expiry, p.daysLeft, p.status)}</span>
+          <span className="kcard-redeem">Scan to redeem</span>
+        </div>
+        <div className="kcard-qr" aria-hidden>
+          {qr
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={qr} alt="" width={104} height={104} />
+            : <span className="kcard-qr-fallback">QR</span>}
+        </div>
       </div>
       {spent && <div className="kcard-stamp">{p.status === "refunded" ? "REFUNDED" : "REDEEMED"}</div>}
     </div>
