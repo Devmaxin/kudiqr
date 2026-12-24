@@ -6,6 +6,9 @@ import { NETWORK_PASSPHRASE } from "./config";
 
 export const WC_PROJECT_ID = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ?? "";
 let inited = false;
+let selectedWalletId = "";
+export const getSelectedWalletId = () => selectedWalletId;
+export const isMetaMaskSelected = () => /metamask/i.test(selectedWalletId);
 
 async function kit() {
   const [{ StellarWalletsKit }, { defaultModules }, { Networks }] = await Promise.all([
@@ -42,15 +45,22 @@ async function kit() {
 export async function connectWallet(): Promise<string> {
   const k = await kit();
   const { address } = await k.authModal();
+  const mod = (k as unknown as { selectedModule?: { productId?: string; productName?: string } }).selectedModule;
+  selectedWalletId = mod?.productId ?? mod?.productName ?? "";
   return address;
 }
 
+export const METAMASK_TESTNET_NOTE =
+  "MetaMask's Stellar account is mainnet-only right now, but KudiQR runs on Stellar testnet - so MetaMask can't sign voucher transactions yet. Connect Freighter, Albedo, or xBull (set to Testnet) to create/redeem. You can still receive a voucher to your MetaMask Stellar address.";
+
 export async function disconnectWallet(): Promise<void> {
   const k = await kit();
+  selectedWalletId = "";
   await k.disconnect();
 }
 
 export async function signWithWallet(xdr: string, address: string): Promise<string> {
+  if (isMetaMaskSelected()) throw new Error(METAMASK_TESTNET_NOTE);
   const k = await kit();
   const { signedTxXdr } = await k.signTransaction(xdr, {
     networkPassphrase: NETWORK_PASSPHRASE,
@@ -66,6 +76,7 @@ export type WalletId = "albedo" | "xbull" | "BitgetWallet" | "wallet_connect";
  *  injected (desktop extension or Bitget in-app browser). */
 export async function connectWith(id: WalletId): Promise<string> {
   const k = await kit();
+  selectedWalletId = id;
   k.setWallet(id);
   const { address } = await k.fetchAddress();
   return address;

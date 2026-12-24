@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { errorMessage } from "@/lib/errors";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import QRCode from "qrcode";
@@ -38,7 +39,7 @@ export default function DemoPage() {
   };
   async function run(label: string, fn: () => Promise<void>) {
     setBusy(label);
-    try { await fn(); } catch (e) { toast(e instanceof Error ? e.message : String(e), true); }
+    try { await fn(); } catch (e) { console.error("[KudiQR demo]", e); toast(errorMessage(e), true); }
     finally { setBusy(""); }
   }
   const demoCreate = () => run("demo-create", async () => {

@@ -3,7 +3,9 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import QRCode from "qrcode";
-import { createVoucher, redeemVoucher, refundVoucher, getBalance, fundWithFriendbot, addUsdcTrustline, getUsdcBalance } from "@/lib/stellar";
+import { createVoucher, redeemVoucher, refundVoucher, getBalance, fundWithFriendbot, addUsdcTrustline, getUsdcBalance, preflightCreate } from "@/lib/stellar";
+import { errorMessage, logError } from "@/lib/errors";
+import { isMetaMaskSelected, METAMASK_TESTNET_NOTE } from "@/lib/wallet";
 import { connectWallet, connectWith, disconnectWallet, detectInjected, bitgetDeepLink, WC_PROJECT_ID, type WalletId } from "@/lib/wallet";
 import { generateSecret, secretToCode, codeToSecret, sha256 } from "@/lib/voucher";
 import { EXPLORER_TX, VOUCHER_CONTRACT_ID, USDC_VOUCHER_CONTRACT_ID, type AssetCode } from "@/lib/config";
@@ -69,7 +71,7 @@ function AppInner() {
   };
   async function run(label: string, fn: () => Promise<void>) {
     setBusy(label);
-    try { await fn(); } catch (e) { toast(e instanceof Error ? e.message : String(e), true); }
+    try { await fn(); } catch (e) { logError(label, e); toast(errorMessage(e), true); }
     finally { setBusy(""); }
   }
   const ngn = useMemo(() => {
@@ -85,6 +87,9 @@ function AppInner() {
   });
   const copyAppLink = async () => { await navigator.clipboard.writeText(window.location.href); toast("Link copied — paste it in your wallet app's browser"); };
   const create = () => run("create", async () => {
+    if (!address) throw new Error("Connect a Stellar wallet first (Freighter, Albedo, or xBull on Testnet).");
+    if (isMetaMaskSelected()) throw new Error(METAMASK_TESTNET_NOTE);
+    await preflightCreate(address, String(parseFloat(amount) * batch), asset);
     const out: Voucher[] = [];
     for (let i = 0; i < batch; i++) {
       toast(batch > 1 ? `Creating voucher ${i + 1} of ${batch} — approve in wallet…` : "Approve in your wallet…");
@@ -162,10 +167,11 @@ function AppInner() {
             <b className="icon-heading"><Wallet size={18} strokeWidth={2} aria-hidden /> {address ? "Wallet connected" : "Connect a wallet"}{address && <CheckCircle2 size={16} strokeWidth={2} color="var(--lime)" aria-hidden />}</b>
             <p className="muted" style={{ margin: "6px 0 0" }}>
               {address ? `${address.slice(0, 8)}…${address.slice(-6)}${balance ? ` · ${balance} XLM` : ""}`
-                : "Freighter, Albedo (works on mobile browsers — no extension), xBull, Hana, Lobstr, HOT…"}
+                : "Freighter, Albedo (works on mobile browsers, no extension), xBull, Hana, Lobstr, HOT. Set wallet to Testnet. New sites may trigger a wallet safety warning - verify the domain is usekudiqr.vercel.app."}
             </p>
+            {address && isMetaMaskSelected() && <p className="muted" style={{ fontSize: ".85rem" }}><Info size={14} strokeWidth={2} aria-hidden /> {METAMASK_TESTNET_NOTE}</p>}
             {!address && isMobile && <p className="muted" style={{ fontSize: ".85rem" }}><Info size={14} strokeWidth={2} aria-hidden /> On mobile, your browser can&apos;t detect wallet apps you have installed — that&apos;s why they show as &ldquo;install&rdquo;. Use <b>Albedo</b> or <b>xBull</b> below (they work right here), or open this page inside your wallet app&apos;s browser.</p>}
-            {!address && injected.metamaskEvm && <p className="muted" style={{ fontSize: ".85rem" }}>MetaMask detected — note MetaMask is an EVM wallet and can&apos;t sign Stellar transactions, so it can&apos;t connect to KudiQR. Use a Stellar wallet below.</p>}
+            {!address && injected.metamaskEvm && <p className="muted" style={{ fontSize: ".85rem" }}>MetaMask detected — its Stellar account is mainnet-only, while KudiQR runs on testnet, so use Freighter, Albedo, or xBull below to create/redeem. New sites can also trigger a MetaMask safety warning; check the domain is usekudiqr.vercel.app before connecting anywhere.</p>}
           </div>
           {address ? (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
