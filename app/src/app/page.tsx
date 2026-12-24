@@ -4,7 +4,7 @@ import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } fro
 import { useRef } from "react";
 import VoucherCard from "@/components/VoucherCard";
 import { VOUCHER_CONTRACT_ID, EXPLORER_TX } from "@/lib/config";
-import { Ambulance, ArrowRight, ArrowUpRight, BriefcaseBusiness, Bus, CheckCircle2, Gift, GraduationCap, Plus, ShieldCheck, ShoppingCart, Store, Ticket, Users, WifiOff, type LucideIcon } from "lucide-react";
+import { Ambulance, ArrowRight, ArrowUpRight, BriefcaseBusiness, Bus, CheckCircle2, Gift, GraduationCap, Plus, ShieldCheck, ShoppingCart, Sparkles, Store, Ticket, Users, WifiOff, type LucideIcon } from "lucide-react";
 
 const I = ({ icon: Icon, size = 20 }: { icon: LucideIcon; size?: number }) => (
   <Icon size={size} strokeWidth={2} aria-hidden />
@@ -77,10 +77,11 @@ export default function Landing() {
             <h1>Offline money,<br />handed over <span className="hl">like cash</span>,<br />settled on <span className="hl2">Stellar</span>.</h1>
             <p className="lede">KudiQR turns crypto into a paper voucher. Lock value in a Soroban escrow, hand over a code or QR with zero internet, and let the recipient redeem later — double-spend proof, refundable if unclaimed.</p>
             <div className="cta-row">
-              <Link className="btn" href="/app"><Ticket size={18} strokeWidth={2} aria-hidden /> Create a voucher <ArrowRight size={18} strokeWidth={2} aria-hidden /></Link>
+              <Link className="btn" href="/app"><Sparkles size={18} strokeWidth={2} aria-hidden /> Try the demo — no wallet needed <ArrowRight size={18} strokeWidth={2} aria-hidden /></Link>
+              <Link className="btn ghost" href="/app"><Ticket size={18} strokeWidth={2} aria-hidden /> Create a voucher</Link>
               <Link className="btn ghost" href="/app?tab=redeem">Redeem a code</Link>
             </div>
-            <p className="muted" style={{ marginTop: 18, fontSize: ".9rem" }}>Works with Freighter, Albedo (mobile), xBull, Hana, Lobstr & more · Free testnet XLM via friendbot</p>
+            <p className="muted" style={{ marginTop: 18, fontSize: ".9rem" }}>XLM + USDC vouchers · Works with Freighter, Albedo (mobile), xBull, Hana, Lobstr & more · Free testnet funds via friendbot/Circle faucet</p>
           </motion.div>
           <motion.div className="vcard-scene" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, delay: 0.15 }}>
             <div className="chip-float" style={{ top: 0, left: 0 }}><WifiOff size={16} strokeWidth={2} aria-hidden /> No network? No problem.</div>

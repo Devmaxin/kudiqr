@@ -3,13 +3,13 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import QRCode from "qrcode";
-import { createVoucher, redeemVoucher, refundVoucher, getBalance, fundWithFriendbot } from "@/lib/stellar";
+import { createVoucher, redeemVoucher, refundVoucher, getBalance, fundWithFriendbot, addUsdcTrustline, getUsdcBalance } from "@/lib/stellar";
 import { connectWallet, connectWith, disconnectWallet, detectInjected, bitgetDeepLink, WC_PROJECT_ID, type WalletId } from "@/lib/wallet";
 import { generateSecret, secretToCode, codeToSecret, sha256 } from "@/lib/voucher";
-import { EXPLORER_TX, VOUCHER_CONTRACT_ID } from "@/lib/config";
+import { EXPLORER_TX, VOUCHER_CONTRACT_ID, USDC_VOUCHER_CONTRACT_ID, type AssetCode } from "@/lib/config";
 import VoucherCard, { redeemUrl } from "@/components/VoucherCard";
 import { toPng } from "html-to-image";
-import { Banknote, CheckCircle2, Clock, Copy, Droplets, ExternalLink, History, Hourglass, LoaderCircle, LogOut, MessageCircle, MessageSquare, Printer, RefreshCcw, Share2, Download, ScanLine, Ticket, Undo2, Wallet, WalletCards, Smartphone, Link2, Info, ExternalLink as ExtIcon, type LucideIcon } from "lucide-react";
+import { Banknote, CheckCircle2, Clock, Copy, Droplets, ExternalLink, History, Hourglass, LoaderCircle, LogOut, MessageCircle, MessageSquare, Printer, RefreshCcw, Sparkles, Share2, Download, ScanLine, Ticket, Undo2, Wallet, WalletCards, Smartphone, Link2, Info, ExternalLink as ExtIcon, type LucideIcon } from "lucide-react";
 
 const TABS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "create", label: "Create", icon: Ticket },
@@ -18,9 +18,9 @@ const TABS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "activity", label: "Activity", icon: History },
 ];
 
-type Voucher = { id: string; code: string; amount: string; note: string; created: string; expiry: number; tx: string; qr?: string; status: string };
+type Voucher = { id: string; code: string; amount: string; asset?: AssetCode; note: string; created: string; expiry: number; tx: string; qr?: string; status: string };
 type Toast = { id: number; msg: string; err?: boolean };
-const PRESETS = ["5", "10", "25", "50", "100"];
+const PRESETS: Record<AssetCode, string[]> = { XLM: ["5", "10", "25", "50", "100"], USDC: ["1", "5", "10", "25", "50"] };
 const FALLBACK_NGN = 520; // labelled estimate if price fetch fails
 
 function AppInner() {
@@ -43,6 +43,12 @@ function AppInner() {
   const [confetti, setConfetti] = useState(false);
   const [ngnRate, setNgnRate] = useState<number | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [asset, setAsset] = useState<AssetCode>("XLM");
+  const [usdcBalance, setUsdcBalance] = useState<string | null>(null);
+  const [demo, setDemo] = useState<Voucher | null>(null);
+  const [demoStep, setDemoStep] = useState(0);
+  const [demoRecipient, setDemoRecipient] = useState("");
+  const [demoTx, setDemoTx] = useState("");
   const [injected, setInjected] = useState({ bitgetStellar: false, metamaskEvm: false, anyEvm: false });
 
   useEffect(() => {
@@ -54,7 +60,7 @@ function AppInner() {
     fetch("https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=ngn")
       .then((r) => r.json()).then((j) => setNgnRate(j?.stellar?.ngn ?? null)).catch(() => {});
   }, []);
-  useEffect(() => { if (address) getBalance(address).then(setBalance); }, [address, busy]);
+  useEffect(() => { if (address) { getBalance(address).then(setBalance); getUsdcBalance(address).then(setUsdcBalance); } }, [address, busy]);
 
   const toast = (msg: string, err = false) => {
     const id = Date.now() + Math.random();
@@ -71,9 +77,9 @@ function AppInner() {
     finally { setBusy(""); }
   }
   const ngn = useMemo(() => {
-    const v = parseFloat(amount || "0") * (ngnRate ?? FALLBACK_NGN);
+    const v = parseFloat(amount || "0") * (asset === "USDC" ? 1550 : (ngnRate ?? FALLBACK_NGN));
     return isFinite(v) ? `≈ ₦${Math.round(v).toLocaleString()}${ngnRate ? "" : " (estimate)"}` : "";
-  }, [amount, ngnRate]);
+  }, [amount, ngnRate, asset]);
 
   const connect = () => run("connect", async () => {
     const a = await connectWallet(); setAddress(a); toast("Wallet connected (testnet)");
@@ -88,31 +94,31 @@ function AppInner() {
       toast(batch > 1 ? `Creating voucher ${i + 1} of ${batch} — approve in wallet…` : "Approve in your wallet…");
       const secret = generateSecret(); const code = secretToCode(secret);
       const hash = await sha256(secret);
-      const { hash: tx, result } = await createVoucher(address, hash, amount, days);
+      const { hash: tx, result } = await createVoucher(address, hash, amount, days, asset);
       const qr = await QRCode.toDataURL(`https://usekudiqr.vercel.app/app?tab=redeem&code=${encodeURIComponent(code)}`, { width: 260, margin: 2 });
-      out.push({ id: String(result), code, amount, note, created: new Date().toISOString(), expiry: Date.now() + days * 86400000, tx, qr, status: "active" });
+      out.push({ id: String(result), code, amount, asset, note, created: new Date().toISOString(), expiry: Date.now() + days * 86400000, tx, qr, status: "active" });
     }
     setCreated(out);
     const next = [...out.map(({ qr, ...v }) => v), ...mine];
     setMine(next); localStorage.setItem("kudiqr-mine", JSON.stringify(next));
-    log(`Created ${out.length} voucher(s) of ${amount} XLM`, out[0]?.tx);
+    log(`Created ${out.length} voucher(s) of ${amount} ${asset}`, out[0]?.tx);
     toast(`${out.length} voucher(s) ready — hand over the code offline!`);
   });
   const redeem = () => run("redeem", async () => {
     const secret = codeToSecret(redeemCode);
     const dest = recipient.trim() || address;
-    const { hash: tx } = await redeemVoucher(address, secret, dest);
+    const { hash: tx } = await redeemVoucher(address, secret, dest, asset);
     setRedeemTx(tx); setConfetti(true); setTimeout(() => setConfetti(false), 3000);
     log(`Redeemed voucher to ${dest.slice(0, 6)}…`, tx);
     toast("Redeemed! Funds are in the wallet.");
   });
   const refund = (v: Voucher) => run("refund" + v.id, async () => {
-    const { hash: tx } = await refundVoucher(address, Number(v.id));
+    const { hash: tx } = await refundVoucher(address, Number(v.id), v.asset ?? "XLM");
     const next = mine.map((m) => (m.id === v.id && m.tx === v.tx ? { ...m, status: "refunded" } : m));
     setMine(next); localStorage.setItem("kudiqr-mine", JSON.stringify(next));
     log(`Refunded voucher #${v.id}`, tx); toast(`Voucher #${v.id} refunded to your wallet`);
   });
-  const shareText = (v: Voucher) => encodeURIComponent(`KudiQR voucher: ${v.amount} XLM${v.note ? ` (${v.note})` : ""}\nCode: ${v.code}\nRedeem: https://usekudiqr.vercel.app/app?tab=redeem&code=${encodeURIComponent(v.code)}`);
+  const shareText = (v: Voucher) => encodeURIComponent(`KudiQR voucher: ${v.amount} ${v.asset ?? "XLM"}${v.note ? ` (${v.note})` : ""}\nCode: ${v.code}\nRedeem: https://usekudiqr.vercel.app/app?tab=redeem&code=${encodeURIComponent(v.code)}`);
   const [printTarget, setPrintTarget] = useState<"created" | "mine">("created");
   const printCards = (target: "created" | "mine") => {
     setPrintTarget(target);
@@ -132,8 +138,8 @@ function AppInner() {
   };
   const shareCard = (v: Voucher) => run("share" + v.tx, async () => {
     const blob = await cardPng(v);
-    const file = new File([blob], `kudiqr-voucher-${v.amount}xlm.png`, { type: "image/png" });
-    const text = `KudiQR voucher: ${v.amount} XLM${v.note ? ` (${v.note})` : ""}\nCode: ${v.code}\nRedeem: ${redeemUrl(v.code)}`;
+    const file = new File([blob], `kudiqr-voucher-${v.amount}${(v.asset ?? "XLM").toLowerCase()}.png`, { type: "image/png" });
+    const text = `KudiQR voucher: ${v.amount} ${v.asset ?? "XLM"}${v.note ? ` (${v.note})` : ""}\nCode: ${v.code}\nRedeem: ${redeemUrl(v.code)}`;
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title: "KudiQR voucher", text });
     } else {
@@ -144,8 +150,27 @@ function AppInner() {
   });
   const downloadCard = (v: Voucher) => run("dl" + v.tx, async () => {
     const blob = await cardPng(v);
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `kudiqr-voucher-${v.amount}xlm.png`; a.click();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `kudiqr-voucher-${v.amount}${(v.asset ?? "XLM").toLowerCase()}.png`; a.click();
     toast("Voucher card image saved");
+  });
+  const demoCreate = () => run("demo-create", async () => {
+    const r = await fetch("/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create" }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error ?? "Demo failed");
+    const qr = await QRCode.toDataURL(`https://usekudiqr.vercel.app/app?tab=redeem&code=${encodeURIComponent(j.code)}`, { width: 260, margin: 2 });
+    setDemo({ id: j.id, code: j.code, amount: j.amount, asset: "XLM", note: "Judge demo voucher", created: new Date().toISOString(), expiry: j.expiry, tx: j.tx, qr, status: "active" });
+    setDemoStep(1); setDemoTx("");
+    log("Demo voucher created (demo account)", j.tx);
+    toast("Demo voucher created on-chain — now redeem it below");
+  });
+  const demoRedeem = () => run("demo-redeem", async () => {
+    if (!demo) return;
+    const r = await fetch("/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "redeem", code: demo.code, recipient: demoRecipient.trim() || undefined }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error ?? "Demo redeem failed");
+    setDemoTx(j.tx); setDemoStep(2); setConfetti(true); setTimeout(() => setConfetti(false), 3000);
+    log("Demo voucher redeemed", j.tx);
+    toast("Redeemed on Stellar — full loop complete, no wallet needed");
   });
   const daysLeft = (v: Voucher) => Math.max(0, Math.ceil(((v.expiry ?? 0) - Date.now()) / 86400000));
 
@@ -194,6 +219,23 @@ function AppInner() {
         )}
       </div>
 
+      <div className="card no-print" style={{ marginTop: 18, borderColor: "var(--lime)" }}>
+        <b className="icon-heading"><Sparkles size={18} strokeWidth={2} aria-hidden /> Try the demo — no wallet needed (judges, start here)</b>
+        <p className="muted" style={{ margin: "8px 0" }}>One click creates a <b>real 5 XLM testnet voucher</b> from our funded demo account. Then redeem it — to your own address, or back to the demo account. This is clearly a demo; use your own wallet below for your own vouchers.</p>
+        {demoStep === 0 && <button className="btn" disabled={!!busy} onClick={demoCreate}>{busy === "demo-create" ? "Creating on-chain…" : "1 · Create my demo voucher"}</button>}
+        {demo && demoStep >= 1 && (
+          <div style={{ display: "grid", gap: 14, justifyItems: "center" }}>
+            <VoucherCard amount={demo.amount} asset="XLM" code={demo.code} note={demo.note} expiry={demo.expiry} qr={demo.qr} ngnRate={ngnRate} status={demoStep === 2 ? "redeemed" : "active"} />
+            <p className="muted" style={{ margin: 0, fontSize: ".88rem" }}>Created on-chain · <a href={EXPLORER_TX(demo.tx)} target="_blank" rel="noreferrer">view create tx <ExternalLink size={13} strokeWidth={2} aria-hidden /></a> · Imagine handing this card over offline — then:</p>
+            {demoStep === 1 && (<>
+              <input value={demoRecipient} onChange={(e) => setDemoRecipient(e.target.value)} placeholder="Your Stellar address G… (optional — empty = demo account)" style={{ width: "100%" }} />
+              <button className="btn" disabled={!!busy} onClick={demoRedeem}>{busy === "demo-redeem" ? "Redeeming…" : "2 · Redeem it now"}</button>
+            </>)}
+            {demoStep === 2 && <p className="ok icon-heading"><CheckCircle2 size={18} strokeWidth={2} aria-hidden /> Loop complete: created → handed over → redeemed. <a href={EXPLORER_TX(demoTx)} target="_blank" rel="noreferrer">View redeem tx <ExternalLink size={14} strokeWidth={2} aria-hidden /></a> <button className="btn ghost small" onClick={() => { setDemo(null); setDemoStep(0); }}>Try again</button></p>}
+          </div>
+        )}
+      </div>
+
       <div className="tabs no-print">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} className={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}><Icon size={16} strokeWidth={2} aria-hidden /> {label}</button>
@@ -206,9 +248,21 @@ function AppInner() {
             <section className="card" style={{ padding: 28 }}>
               <h2 style={{ marginTop: 0 }}>Create voucher{batch > 1 ? "s" : ""}</h2>
               <p className="muted">Funds lock in Soroban escrow against a secret code only you see. Give the code/QR to anyone, offline.</p>
-              <label>Amount each (XLM, testnet) · <span className="ok">{ngn}</span></label>
+              <label>Asset</label>
+              <div className="presets">
+                {(["XLM", "USDC"] as AssetCode[]).map((a) => (
+                  <button key={a} className={`preset ${asset === a ? "on" : ""}`} onClick={() => { setAsset(a); setAmount(a === "USDC" ? "5" : "10"); }}>{a}{a === "USDC" ? " (stablecoin)" : ""}</button>
+                ))}
+              </div>
+              {asset === "USDC" && (
+                <p className="muted" style={{ fontSize: ".88rem" }}>
+                  {USDC_VOUCHER_CONTRACT_ID ? <>USDC vouchers escrow in their own Soroban contract. You need a USDC trustline{address ? (usdcBalance !== null ? <> — yours is set, balance <b>{usdcBalance} USDC</b></> : <> — <button className="btn ghost small" disabled={!!busy} onClick={() => run("trustline", async () => { await addUsdcTrustline(address); toast("USDC trustline added — get testnet USDC from the Circle faucet (faucet.circle.com)"); })}>Add USDC trustline</button></>) : " (connect wallet first)"}. Get free testnet USDC at <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">faucet.circle.com</a> (Stellar testnet).</>
+                  : "USDC contract deployment pending — XLM vouchers work today."}
+                </p>
+              )}
+              <label>Amount each ({asset}, testnet) · <span className="ok">{ngn}</span></label>
               <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
-              <div className="presets">{PRESETS.map((p) => <button key={p} className={`preset ${amount === p ? "on" : ""}`} onClick={() => setAmount(p)}>{p} XLM</button>)}</div>
+              <div className="presets">{PRESETS[asset].map((p) => <button key={p} className={`preset ${amount === p ? "on" : ""}`} onClick={() => setAmount(p)}>{p} {asset}</button>)}</div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                 <div><label>Expires in</label>
                   <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -222,7 +276,7 @@ function AppInner() {
               <label>Note on voucher (optional, shown to recipient)</label>
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. For generator fuel — Room 12" maxLength={60} />
               <button className="btn" style={{ marginTop: 22 }} disabled={!address || !!busy} onClick={create}>
-                {busy === "create" ? "Locking funds…" : address ? `Lock ${amount} XLM × ${batch} & create` : "Connect wallet first"}
+                {busy === "create" ? "Locking funds…" : address ? `Lock ${amount} ${asset} × ${batch} & create` : "Connect wallet first"}
               </button>
               {batch > 1 && <p className="muted" style={{ fontSize: ".85rem" }}>Batch = {batch} separate escrow transactions; approve each in your wallet. Perfect for events — print the sheet below.</p>}
             </section>
@@ -237,6 +291,7 @@ function AppInner() {
                 <div className={`tl-step ${redeemCode ? "done" : ""}`}><div className="ball"><ScanLine size={16} strokeWidth={2} aria-hidden /></div>Verify</div><div className="tl-line" />
                 <div className={`tl-step ${redeemTx ? "done" : ""}`}><div className="ball"><Banknote size={16} strokeWidth={2} aria-hidden /></div>Paid</div>
               </div>
+              <p className="muted" style={{ fontSize: ".88rem" }}>Redeeming a USDC voucher? Select USDC in the Create tab asset toggle first — or just redeem: we try the other contract automatically if needed. Recipient needs a USDC trustline for USDC vouchers.</p>
               <label>Voucher code</label>
               <input value={redeemCode} onChange={(e) => setRedeemCode(e.target.value)} placeholder="KUDI-XXXX-XXXX-…" style={{ fontFamily: "ui-monospace,monospace" }} />
               <label>Recipient address (optional — defaults to your wallet)</label>
@@ -256,7 +311,7 @@ function AppInner() {
               <div className={printTarget === "mine" ? "mine-grid print-area" : "mine-grid"}>
               {mine.map((v) => (
                 <div key={v.tx} className="voucher-wrap">
-                  <VoucherCard id={`kcard-${v.tx}`} amount={v.amount} code={v.code} note={v.note} expiry={v.expiry} ngnRate={ngnRate} status={v.status === "refunded" ? "refunded" : v.expiry && v.expiry < Date.now() ? "expired" : "active"} />
+                  <VoucherCard id={`kcard-${v.tx}`} amount={v.amount} asset={v.asset ?? "XLM"} code={v.code} note={v.note} expiry={v.expiry} ngnRate={v.asset === "USDC" ? 1550 : ngnRate} status={v.status === "refunded" ? "refunded" : v.expiry && v.expiry < Date.now() ? "expired" : "active"} />
                   <div className="mine-actions no-print">
                     <span className="muted" style={{ fontSize: ".85rem" }}>#{v.id} · {v.status === "refunded" ? <span className="status-inline"><Undo2 size={14} strokeWidth={2} aria-hidden /> refunded</span> : v.expiry && v.expiry < Date.now() ? <span className="status-inline"><Hourglass size={14} strokeWidth={2} aria-hidden /> expired — refund available</span> : <span className="status-inline"><Clock size={14} strokeWidth={2} aria-hidden /> {daysLeft(v)} day(s) left</span>}</span>
                     <button className="btn small" disabled={!!busy} onClick={() => shareCard(v)}><Share2 size={15} strokeWidth={2} aria-hidden /> Share card</button>
@@ -293,7 +348,7 @@ function AppInner() {
           <div className={created.length > 1 ? "sheet" : ""}>
             {created.map((v) => (
               <motion.div key={v.tx} className="voucher-wrap" initial={{ opacity: 0, scale: 0.94, y: 18 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 160, damping: 18 }}>
-                <VoucherCard id={`kcard-${v.tx}`} amount={v.amount} code={v.code} note={v.note} expiry={v.expiry} qr={v.qr} ngnRate={ngnRate} status="active" />
+                <VoucherCard id={`kcard-${v.tx}`} amount={v.amount} asset={v.asset ?? "XLM"} code={v.code} note={v.note} expiry={v.expiry} qr={v.qr} ngnRate={v.asset === "USDC" ? 1550 : ngnRate} status="active" />
                 <p className="muted no-print" style={{ margin: 0, textAlign: "center" }}>Anyone with this card/code can redeem it once. Treat it like cash — share the card image or print it.</p>
                 <div className="share-row no-print">
                   <button className="btn small" disabled={!!busy} onClick={() => shareCard(v)}><Share2 size={15} strokeWidth={2} aria-hidden /> Share card</button>

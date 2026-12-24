@@ -19,6 +19,7 @@ export type VoucherCardProps = {
   qrCode?: string; // code encoded in QR if display code is truncated (demo)
   id?: string;
   demo?: boolean;
+  asset?: "XLM" | "USDC";
 };
 
 export function expiryLabel(expiry?: number, daysLeft?: number, status?: string) {
@@ -47,13 +48,13 @@ export default function VoucherCard(p: VoucherCardProps) {
 
   return (
     <div className={`kcard${spent ? " spent" : ""}`} id={p.id} role="img"
-      aria-label={`KudiQR voucher, ${p.amount} XLM${p.note ? `, note: ${p.note}` : ""}`}>
+      aria-label={`KudiQR voucher, ${p.amount} ${p.asset ?? "XLM"}${p.note ? `, note: ${p.note}` : ""}`}>
       <div className="kcard-shine" aria-hidden />
       <div className="kcard-head">
         <span className="kcard-brand">KudiQR</span>
         <span className="kcard-kind">VOUCHER</span>
       </div>
-      <div className="kcard-amt">{p.amount} <span>XLM</span></div>
+      <div className="kcard-amt">{p.amount} <span>{p.asset ?? "XLM"}</span></div>
       {ngn !== null && isFinite(ngn) && <div className="kcard-ngn">≈ ₦{ngn.toLocaleString()} estimate · Stellar testnet</div>}
       {p.note && <div className="kcard-note">&ldquo;{p.note}&rdquo;</div>}
       <div className="kcard-code">{p.code ?? "KUDI-••••-••••-••••"}</div>
