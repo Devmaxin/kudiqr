@@ -5,9 +5,9 @@
 **Stellar Hacks: Full Orbit submission.** *Kudi* is Nigerian slang for money. Hand over value with no internet —
 paper, SMS, Bluetooth — and let the recipient redeem later on Stellar.
 
-![KudiQR landing](docs/landing-desktop.png)
-![KudiQR app](docs/app-desktop.png)
-![Shareable voucher card](docs/share-card.png)
+![KudiQR landing](docs/landing-desktop.svg)
+![KudiQR app](docs/app-desktop.svg)
+![Shareable voucher card](docs/share-card.svg)
 
 ## Judges: test it in 60 seconds (no wallet setup)
 
