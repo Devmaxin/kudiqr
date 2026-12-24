@@ -68,7 +68,9 @@ flowchart LR
   + refunds, activity history, friendbot helper. Secret never leaves the device until redemption
   (demo flow excepted: the demo secret is generated server-side for the demo voucher only).
 - `app/deploy.mjs`, `app/e2e.mjs` — testnet deployment + end-to-end proof scripts.
-- `.github/workflows/ci.yml` — CI: contract tests + frontend build on every push.
+- CI workflow (contract tests + frontend build) is at `.github/workflows/ci.yml` locally and
+  mirrored at `docs/ci-workflow.yml` — the GitHub integration used for pushes lacks
+  `workflows` permission, so move it into place from a normal git push to activate.
 
 ## Features
 
