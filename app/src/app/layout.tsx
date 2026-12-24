@@ -24,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <span className="pill"><span className="dot" /> Stellar testnet · live</span>
             <nav style={{ display: "flex", gap: 10 }}>
               <Link className="btn ghost small" href="/#how">How it works</Link>
+              <Link className="btn ghost small" href="/demo">Demo</Link>
               <Link className="btn small" href="/app">Open app <ArrowRight size={16} strokeWidth={2} aria-hidden /></Link>
             </nav>
           </div>

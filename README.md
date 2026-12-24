@@ -1,6 +1,6 @@
 # KudiQR — Offline money, handed over like cash, settled on Stellar
 
-**Live demo:** https://usekudiqr.vercel.app · **App:** https://usekudiqr.vercel.app/app (Stellar testnet)
+**Live:** https://usekudiqr.vercel.app · **Judge demo:** https://usekudiqr.vercel.app/demo · **App:** https://usekudiqr.vercel.app/app (Stellar testnet)
 
 **Stellar Hacks: Full Orbit submission.** *Kudi* is Nigerian slang for money. Hand over value with no internet —
 paper, SMS, Bluetooth — and let the recipient redeem later on Stellar.
@@ -11,7 +11,7 @@ paper, SMS, Bluetooth — and let the recipient redeem later on Stellar.
 
 ## Judges: test it in 60 seconds (no wallet setup)
 
-1. Open https://usekudiqr.vercel.app/app and tap **“Try the demo — no wallet needed”**.
+1. Open https://usekudiqr.vercel.app/demo (separate from the app — no wallet needed).
    One click creates a **real 5 XLM testnet voucher** from our funded demo account
    (server-side, rate-limited, clearly labelled demo). The lime card appears with its code + QR.
 2. Tap **“Redeem it now”** — optionally paste your own Stellar address, or leave empty to
@@ -61,7 +61,7 @@ flowchart LR
   `create_voucher(sender, hash, amount, expiry)`, `redeem(secret, recipient)`,
   `refund(id)`, `get_voucher(id)`, `get_by_hash(hash)`, events on every transition,
   duplicate-hash and double-spend protection, expiry enforcement. One instance per asset.
-- `app/` — Next.js + TypeScript. Landing (`/`) + app (`/app`) + demo API (`/api/demo`):
+- `app/` — Next.js + TypeScript. Landing (`/`) + judge demo (`/demo`) + app (`/app`) + demo API (`/api/demo`):
   multi-wallet via Stellar Wallets Kit v2, XLM/USDC asset toggle, USDC trustline helper,
   batch creation, denominations + NGN estimate, recipient notes, share-card image
   (Web Share/WhatsApp), printable voucher sheet, redeem to any address, expiry countdown

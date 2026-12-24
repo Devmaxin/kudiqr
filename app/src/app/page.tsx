@@ -77,7 +77,7 @@ export default function Landing() {
             <h1>Offline money,<br />handed over <span className="hl">like cash</span>,<br />settled on <span className="hl2">Stellar</span>.</h1>
             <p className="lede">KudiQR turns crypto into a paper voucher. Lock value in a Soroban escrow, hand over a code or QR with zero internet, and let the recipient redeem later — double-spend proof, refundable if unclaimed.</p>
             <div className="cta-row">
-              <Link className="btn" href="/app"><Sparkles size={18} strokeWidth={2} aria-hidden /> Try the demo — no wallet needed <ArrowRight size={18} strokeWidth={2} aria-hidden /></Link>
+              <Link className="btn" href="/demo"><Sparkles size={18} strokeWidth={2} aria-hidden /> Try the demo — no wallet needed <ArrowRight size={18} strokeWidth={2} aria-hidden /></Link>
               <Link className="btn ghost" href="/app"><Ticket size={18} strokeWidth={2} aria-hidden /> Create a voucher</Link>
               <Link className="btn ghost" href="/app?tab=redeem">Redeem a code</Link>
             </div>
@@ -164,7 +164,7 @@ export default function Landing() {
               <details key={q}><summary>{q}<Plus className="faq-icon" size={20} strokeWidth={2} aria-hidden /></summary><p>{a}</p></details>
             ))}
             <div className="cta-row" style={{ marginTop: 36 }}>
-              <Link className="btn" href="/app">Try it on testnet <ArrowRight size={18} strokeWidth={2} aria-hidden /></Link>
+              <Link className="btn" href="/demo">Try the demo on testnet <ArrowRight size={18} strokeWidth={2} aria-hidden /></Link>
               <a className="btn ghost" href="https://github.com/Devmaxin/kudiqr" target="_blank" rel="noreferrer">Read the code <ArrowUpRight size={16} strokeWidth={2} aria-hidden /></a>
             </div>
           </motion.div>

@@ -9,7 +9,7 @@ import { generateSecret, secretToCode, codeToSecret, sha256 } from "@/lib/vouche
 import { EXPLORER_TX, VOUCHER_CONTRACT_ID, USDC_VOUCHER_CONTRACT_ID, type AssetCode } from "@/lib/config";
 import VoucherCard, { redeemUrl } from "@/components/VoucherCard";
 import { toPng } from "html-to-image";
-import { Banknote, CheckCircle2, Clock, Copy, Droplets, ExternalLink, History, Hourglass, LoaderCircle, LogOut, MessageCircle, MessageSquare, Printer, RefreshCcw, Sparkles, Share2, Download, ScanLine, Ticket, Undo2, Wallet, WalletCards, Smartphone, Link2, Info, ExternalLink as ExtIcon, type LucideIcon } from "lucide-react";
+import { Banknote, CheckCircle2, Clock, Copy, Droplets, ExternalLink, History, Hourglass, LoaderCircle, LogOut, MessageCircle, MessageSquare, Printer, RefreshCcw, Share2, Download, ScanLine, Ticket, Undo2, Wallet, WalletCards, Smartphone, Link2, Info, ExternalLink as ExtIcon, type LucideIcon } from "lucide-react";
 
 const TABS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "create", label: "Create", icon: Ticket },
@@ -45,10 +45,6 @@ function AppInner() {
   const [isMobile, setIsMobile] = useState(false);
   const [asset, setAsset] = useState<AssetCode>("XLM");
   const [usdcBalance, setUsdcBalance] = useState<string | null>(null);
-  const [demo, setDemo] = useState<Voucher | null>(null);
-  const [demoStep, setDemoStep] = useState(0);
-  const [demoRecipient, setDemoRecipient] = useState("");
-  const [demoTx, setDemoTx] = useState("");
   const [injected, setInjected] = useState({ bitgetStellar: false, metamaskEvm: false, anyEvm: false });
 
   useEffect(() => {
@@ -153,25 +149,6 @@ function AppInner() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `kudiqr-voucher-${v.amount}${(v.asset ?? "XLM").toLowerCase()}.png`; a.click();
     toast("Voucher card image saved");
   });
-  const demoCreate = () => run("demo-create", async () => {
-    const r = await fetch("/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create" }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error ?? "Demo failed");
-    const qr = await QRCode.toDataURL(`https://usekudiqr.vercel.app/app?tab=redeem&code=${encodeURIComponent(j.code)}`, { width: 260, margin: 2 });
-    setDemo({ id: j.id, code: j.code, amount: j.amount, asset: "XLM", note: "Judge demo voucher", created: new Date().toISOString(), expiry: j.expiry, tx: j.tx, qr, status: "active" });
-    setDemoStep(1); setDemoTx("");
-    log("Demo voucher created (demo account)", j.tx);
-    toast("Demo voucher created on-chain — now redeem it below");
-  });
-  const demoRedeem = () => run("demo-redeem", async () => {
-    if (!demo) return;
-    const r = await fetch("/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "redeem", code: demo.code, recipient: demoRecipient.trim() || undefined }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error ?? "Demo redeem failed");
-    setDemoTx(j.tx); setDemoStep(2); setConfetti(true); setTimeout(() => setConfetti(false), 3000);
-    log("Demo voucher redeemed", j.tx);
-    toast("Redeemed on Stellar — full loop complete, no wallet needed");
-  });
   const daysLeft = (v: Voucher) => Math.max(0, Math.ceil(((v.expiry ?? 0) - Date.now()) / 86400000));
 
   return (
@@ -216,23 +193,6 @@ function AppInner() {
         )}
         {!address && !isMobile && injected.bitgetStellar && (
           <p className="muted" style={{ fontSize: ".85rem", marginTop: 12 }}>Bitget Wallet detected in this browser. <button className="btn ghost small" disabled={!!busy} onClick={() => connectDirect("BitgetWallet", "Bitget")}>Connect Bitget directly</button></p>
-        )}
-      </div>
-
-      <div className="card no-print" style={{ marginTop: 18, borderColor: "var(--lime)" }}>
-        <b className="icon-heading"><Sparkles size={18} strokeWidth={2} aria-hidden /> Try the demo — no wallet needed (judges, start here)</b>
-        <p className="muted" style={{ margin: "8px 0" }}>One click creates a <b>real 5 XLM testnet voucher</b> from our funded demo account. Then redeem it — to your own address, or back to the demo account. This is clearly a demo; use your own wallet below for your own vouchers.</p>
-        {demoStep === 0 && <button className="btn" disabled={!!busy} onClick={demoCreate}>{busy === "demo-create" ? "Creating on-chain…" : "1 · Create my demo voucher"}</button>}
-        {demo && demoStep >= 1 && (
-          <div style={{ display: "grid", gap: 14, justifyItems: "center" }}>
-            <VoucherCard amount={demo.amount} asset="XLM" code={demo.code} note={demo.note} expiry={demo.expiry} qr={demo.qr} ngnRate={ngnRate} status={demoStep === 2 ? "redeemed" : "active"} />
-            <p className="muted" style={{ margin: 0, fontSize: ".88rem" }}>Created on-chain · <a href={EXPLORER_TX(demo.tx)} target="_blank" rel="noreferrer">view create tx <ExternalLink size={13} strokeWidth={2} aria-hidden /></a> · Imagine handing this card over offline — then:</p>
-            {demoStep === 1 && (<>
-              <input value={demoRecipient} onChange={(e) => setDemoRecipient(e.target.value)} placeholder="Your Stellar address G… (optional — empty = demo account)" style={{ width: "100%" }} />
-              <button className="btn" disabled={!!busy} onClick={demoRedeem}>{busy === "demo-redeem" ? "Redeeming…" : "2 · Redeem it now"}</button>
-            </>)}
-            {demoStep === 2 && <p className="ok icon-heading"><CheckCircle2 size={18} strokeWidth={2} aria-hidden /> Loop complete: created → handed over → redeemed. <a href={EXPLORER_TX(demoTx)} target="_blank" rel="noreferrer">View redeem tx <ExternalLink size={14} strokeWidth={2} aria-hidden /></a> <button className="btn ghost small" onClick={() => { setDemo(null); setDemoStep(0); }}>Try again</button></p>}
-          </div>
         )}
       </div>
 
