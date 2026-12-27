@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div className="fcol"><b>Learn</b><Link href="/#use">Use cases</Link><Link href="/#security">Security</Link><Link href="/#faq">FAQ</Link></div>
               <div className="fcol"><b>Build</b><a href="https://github.com/Devmaxin/kudiqr" target="_blank" rel="noreferrer">GitHub</a><Link href="/app?tab=activity">Contracts &amp; activity</Link><span>Stellar testnet</span></div>
             </div>
-            <div className="copy"><span>© 2026 KudiQR · Testnet only — vouchers hold test value · Stellar Hacks: Full Orbit</span><span>usekudiqr.vercel.app</span></div>
+            <div className="copy"><span>© 2026 KudiQR · Testnet only — vouchers hold test value · Stellar Hacks: Full Orbit · <a href="https://github.com/Devmaxin/kudiqr/blob/main/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0</a></span><span>usekudiqr.vercel.app</span></div>
           </div>
         </footer>
       </body>
