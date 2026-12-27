@@ -157,9 +157,9 @@ function AppInner() {
   const daysLeft = (v: Voucher) => Math.max(0, Math.ceil(((v.expiry ?? 0) - Date.now()) / 86400000));
 
   return (
-    <main className="wrap" style={{ padding: "36px 20px 72px", maxWidth: 920 }}>
+    <main className="wrap page-shell" style={{ padding: "36px 20px 72px", maxWidth: 920 }}>
       <p className="eyebrow">KudiQR app · Stellar testnet</p>
-      <h1 className="display" style={{ fontSize: "clamp(2rem,5vw,3rem)", margin: "10px 0" }}>Create. Hand over. <span style={{ color: "var(--lime)" }}>Redeem.</span></h1>
+      <h1 className="display" style={{ fontSize: "clamp(2rem,5vw,3rem)", margin: "10px 0" }}>Create. Hand over. <span style={{ color: "#65a30d" }}>Redeem.</span></h1>
 
       <div className="card no-print" style={{ marginTop: 18 }}>
         <div className="row">
