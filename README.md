@@ -95,7 +95,7 @@ flowchart LR
 | Albedo | Web popup | ✅ Mobile browser, no extension |
 | xBull | Extension/PWA | ✅ Mobile browser |
 | Hana, Lobstr, HOT, Bitget, Klever, OneKey | Via Wallets Kit | In-app browser / WalletConnect |
-| MetaMask | ❌ EVM wallet — cannot sign Stellar transactions | ❌ |
+| MetaMask | ⚠️ Stellar account is mainnet-only, so it cannot sign KudiQR's Stellar testnet transactions; it can still receive a voucher at its Stellar address | ⚠️ Same mainnet-only limitation |
 
 ## Live on Stellar testnet
 
@@ -141,10 +141,12 @@ Contract tests:
 cd contracts/voucher && cargo test
 ```
 
-Optional env (see `.env.example`): `NEXT_PUBLIC_VOUCHER_CONTRACT_ID`,
-`NEXT_PUBLIC_USDC_VOUCHER_CONTRACT_ID`, `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` (Reown,
-enables WalletConnect mobile wallets), and server-only `DEMO_ACCOUNT_SECRET`
-(funded testnet demo account for the judge demo — never commit a real secret).
+Optional env (see [`app/.env.example`](app/.env.example)):
+`NEXT_PUBLIC_VOUCHER_CONTRACT_ID`, `NEXT_PUBLIC_USDC_VOUCHER_CONTRACT_ID`,
+`NEXT_PUBLIC_USDC_SAC`, `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` (Reown, enables
+WalletConnect mobile wallets), and server-only `DEMO_ACCOUNT_SECRET` (funded
+testnet demo account for the judge demo — never commit a real secret). The
+optional `DEPLOYER_SECRET` is only for the local deploy/e2e scripts.
 
 ## Honest limitations
 
