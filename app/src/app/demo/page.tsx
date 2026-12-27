@@ -61,9 +61,9 @@ export default function DemoPage() {
   });
 
   return (
-    <main className="wrap" style={{ padding: "36px 20px 72px", maxWidth: 920 }}>
+    <main className="wrap page-shell" style={{ padding: "36px 20px 72px", maxWidth: 920 }}>
       <p className="eyebrow">KudiQR demo · Stellar testnet · no wallet needed</p>
-      <h1 className="display" style={{ fontSize: "clamp(2rem,5vw,3rem)", margin: "10px 0" }}>Try the whole loop <span style={{ color: "var(--lime)" }}>in 60 seconds.</span></h1>
+      <h1 className="display" style={{ fontSize: "clamp(2rem,5vw,3rem)", margin: "10px 0" }}>Try the whole loop <span style={{ color: "#65a30d" }}>in 60 seconds.</span></h1>
       <p className="lede" style={{ maxWidth: 680 }}>
         Judges, start here. One click creates a <b>real 5 XLM testnet voucher</b> from our funded demo
         account. Then redeem it — to your own address, or back to the demo account. This page is clearly
