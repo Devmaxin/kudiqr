@@ -5,9 +5,8 @@
 **Stellar Hacks: Full Orbit submission.** *Kudi* is Nigerian slang for money. Hand over value with no internet —
 paper, SMS, Bluetooth — and let the recipient redeem later on Stellar.
 
-![KudiQR landing](docs/landing-desktop.svg)
-![KudiQR app](docs/app-desktop.svg)
-![Shareable voucher card](docs/share-card.svg)
+![KudiQR landing page — offline money handed over like cash](docs/landing.png)
+*The landing page: lock funds in escrow, hand over the lime QR voucher card offline, redeem online.*
 
 ## Judges: test it in 60 seconds (no wallet setup)
 
@@ -16,6 +15,9 @@ paper, SMS, Bluetooth — and let the recipient redeem later on Stellar.
    (server-side, rate-limited, clearly labelled demo). The lime card appears with its code + QR.
 2. Tap **“Redeem it now”** — optionally paste your own Stellar address, or leave empty to
    redeem back to the demo account. You get create + redeem transaction links on stellar.expert.
+![KudiQR 60-second judge demo](docs/demo.png)
+*The guided demo: create a real testnet voucher in one click, then redeem it — no wallet needed.*
+
 3. Or redeem this **pre-made judge voucher (10 XLM, voucher #3, expires ~30 days after creation)**:
    - Code: `KUDI-WLZ3-YZFL-3ACF-ANQR-ZK5G-2BRC-4Q`
    - Redeem link: https://usekudiqr.vercel.app/app?tab=redeem&code=KUDI-WLZ3-YZFL-3ACF-ANQR-ZK5G-2BRC-4Q
@@ -43,6 +45,9 @@ Crypto normally needs both parties online.
 4. **Refund:** If nobody redeems before expiry, the sender reclaims the full amount.
 
 It behaves like cash (bearer instrument) with bank-grade settlement.
+
+![KudiQR app — create, hand over, redeem](docs/app.png)
+*The app: connect a Stellar testnet wallet, pick XLM or USDC, amount, expiry and a note — the voucher card is ready to share or print.*
 
 ## Architecture
 
