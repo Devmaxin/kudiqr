@@ -158,4 +158,4 @@ enables WalletConnect mobile wallets), and server-only `DEMO_ACCOUNT_SECRET`
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+GNU Affero General Public License v3.0 (AGPL-3.0) — see [LICENSE](LICENSE). Copyright © 2026 Maxin / Devmaxin. If you run a modified version of KudiQR as a network service, the AGPL requires you to offer its source code to your users.
