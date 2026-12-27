@@ -19,21 +19,33 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${grotesk.variable} ${inter.variable}`}>
       <body>
         <header className="nav no-print">
-          <div className="wrap nav-in">
-            <Link className="logo" href="/"><QrCode size={24} strokeWidth={2.25} aria-hidden /> Kudi<b>QR</b></Link>
-            <span className="pill"><span className="dot" /> Stellar testnet · live</span>
-            <nav style={{ display: "flex", gap: 10 }}>
-              <Link className="btn ghost small" href="/#how">How it works</Link>
-              <Link className="btn ghost small" href="/demo">Demo</Link>
+          <div className="wrap">
+            <div className="nav-in">
+              <Link className="logo" href="/"><QrCode size={24} strokeWidth={2.25} aria-hidden /><span>Kudi<b>QR</b></span></Link>
+              <nav className="nav-links" aria-label="Primary">
+                <Link href="/#how">How it works</Link>
+                <Link href="/#use">Use cases</Link>
+                <Link href="/#security">Security</Link>
+                <Link href="/#faq">FAQ</Link>
+                <Link href="/demo">Demo</Link>
+              </nav>
               <Link className="btn small" href="/app">Open app <ArrowRight size={16} strokeWidth={2} aria-hidden /></Link>
-            </nav>
+            </div>
           </div>
         </header>
         {children}
         <footer className="no-print">
-          <div className="wrap row">
-            <span><b style={{ color: "var(--cream)" }}>KudiQR</b> — offline money, handed over like cash, settled on Stellar.</span>
-            <span>Stellar Hacks: Full Orbit · Testnet only, no real funds · <a href="https://github.com/Devmaxin/kudiqr" target="_blank" rel="noreferrer">GitHub</a></span>
+          <div className="wrap">
+            <div className="foot-grid">
+              <div>
+                <Link className="logo" href="/"><QrCode size={24} strokeWidth={2.25} aria-hidden /><span>Kudi<b>QR</b></span></Link>
+                <p>Offline money, handed over like cash, settled on Stellar. Live on Stellar testnet with XLM &amp; USDC escrow.</p>
+              </div>
+              <div className="fcol"><b>Product</b><Link href="/app">Open app</Link><Link href="/demo">60-second demo</Link><Link href="/#how">How it works</Link></div>
+              <div className="fcol"><b>Learn</b><Link href="/#use">Use cases</Link><Link href="/#security">Security</Link><Link href="/#faq">FAQ</Link></div>
+              <div className="fcol"><b>Build</b><a href="https://github.com/Devmaxin/kudiqr" target="_blank" rel="noreferrer">GitHub</a><Link href="/app?tab=activity">Contracts &amp; activity</Link><span>Stellar testnet</span></div>
+            </div>
+            <div className="copy"><span>© 2026 KudiQR · Testnet only — vouchers hold test value · Stellar Hacks: Full Orbit</span><span>usekudiqr.vercel.app</span></div>
           </div>
         </footer>
       </body>
